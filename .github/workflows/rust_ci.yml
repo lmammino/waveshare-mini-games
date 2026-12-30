@@ -44,12 +44,20 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+      # Fixed versions: Rust 1.100.0.0 with GCC 16.1.0 cannot link the programs
+      # ("dangerous relocation: l32r: literal placed after use").
       - name: Setup Rust
-        uses: esp-rs/xtensa-toolchain@v1.5
-        with:
-          default: true
-          buildtargets: esp32s3
-          ldproxy: false
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSLO https://github.com/esp-rs/espup/releases/download/v0.17.1/espup-x86_64-unknown-linux-gnu.zip
+          unzip -o espup-x86_64-unknown-linux-gnu.zip -d "$HOME/.cargo/bin"
+          chmod +x "$HOME/.cargo/bin/espup"
+          "$HOME/.cargo/bin/espup" install --targets esp32s3 --export-file "$HOME/exports" \
+              --toolchain-version 1.97.0.0 --crosstool-toolchain-version 15.2.0_20250920
+          . "$HOME/exports"
+          echo "$PATH" >> "$GITHUB_PATH"
+          echo "LIBCLANG_PATH=$LIBCLANG_PATH" >> "$GITHUB_ENV"
       - name: Enable caching
         uses: Swatinem/rust-cache@v2
       - name: Clippy
