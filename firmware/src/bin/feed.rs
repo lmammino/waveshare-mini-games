@@ -251,7 +251,7 @@ async fn main(spawner: Spawner) {
     );
 
     // ── Main loop ─────────────────────────────────────────────────────────
-    let mut game = Game::new(Rng::new().random(), art);
+    let mut game = Game::new(Rng::new().random(), art, home::language(settings));
     let mut frames = 0u32;
     let mut stats_at = Instant::now();
     let mut brightness = 0;

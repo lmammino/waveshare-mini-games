@@ -10,8 +10,8 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use animals::{
-    ANIMALS, Accel, Art, BAND, BAND_BYTES, BANDS, Clip, Game, HEIGHT, SOUND_SAMPLE_RATE, Update,
-    WIDTH,
+    ANIMALS, Accel, Art, BAND, BAND_BYTES, BANDS, Game, HEIGHT, Language, SOUND_SAMPLE_RATE, Sound,
+    Update, WIDTH,
 };
 use embedded_graphics::{
     image::{Image, ImageRaw},
@@ -39,7 +39,7 @@ fn main() {
         "Animals",
         &OutputSettingsBuilder::new().scale(scale).build(),
     );
-    let mut game = Game::new(std::process::id(), art());
+    let mut game = Game::new(std::process::id(), art(), language());
     let mut tilt = 0.0;
     let mut playing = None;
 
@@ -89,13 +89,13 @@ fn main() {
 }
 
 /// Play a clip, cutting off the one before it.
-fn play(playing: &mut Option<Child>, clip: Clip) {
+fn play(playing: &mut Option<Child>, sound: Sound) {
     if let Some(mut child) = playing.take() {
         let _ = child.kill();
         let _ = child.wait();
     }
     let path = std::env::temp_dir().join("animals-clip.wav");
-    std::fs::write(&path, wav(clip)).unwrap();
+    std::fs::write(&path, wav(sound)).unwrap();
     let player = if cfg!(target_os = "macos") {
         "afplay"
     } else {
@@ -107,9 +107,9 @@ fn play(playing: &mut Option<Child>, clip: Clip) {
     }
 }
 
-/// Turn a clip into a WAV file.
-fn wav(clip: Clip) -> Vec<u8> {
-    let bytes = clip.len() * 2;
+/// Turn a sound into a WAV file.
+fn wav(sound: Sound) -> Vec<u8> {
+    let bytes = sound.len() * 2;
     let mut wav = b"RIFF".to_vec();
     wav.extend((36 + bytes).to_le_bytes());
     wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
@@ -117,7 +117,7 @@ fn wav(clip: Clip) -> Vec<u8> {
     wav.extend((SOUND_SAMPLE_RATE * 2).to_le_bytes());
     wav.extend(b"\x02\0\x10\0data");
     wav.extend(bytes.to_le_bytes());
-    wav.extend(clip.samples().flat_map(i16::to_le_bytes));
+    wav.extend(sound.samples().flat_map(i16::to_le_bytes));
     wav
 }
 
@@ -145,7 +145,7 @@ fn screenshots(dir: &str) {
     std::fs::create_dir_all(dir).unwrap();
     let settings = OutputSettingsBuilder::new().build();
     let mut display = new_display();
-    let mut game = Game::new(42, art());
+    let mut game = Game::new(42, art(), Language::English);
     let mut run = |game: &mut Game, frames: u32| {
         for _ in 0..frames {
             let u = game.update(FRAME_MS, None);
@@ -164,5 +164,13 @@ fn screenshots(dir: &str) {
             .unwrap();
         game.next();
         run(&mut game, 7);
+    }
+}
+
+/// `cargo run --bin animals -- italian` speaks Italian.
+fn language() -> Language {
+    match std::env::args().nth(1).as_deref() {
+        Some("italian") => Language::Italian,
+        _ => Language::English,
     }
 }

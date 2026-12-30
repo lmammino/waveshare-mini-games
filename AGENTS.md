@@ -408,10 +408,10 @@ State which checks need a person: sound quality, touch, and the two side buttons
 
 Do not edit these files by hand. Change the script and run it again.
 
-- `*/assets/voices/*.wav`: `<crate>/tools/gen-voices.py`.
-- Instrument names in `music/assets/sounds`: `music/tools/gen-voices.py`.
+- `*/assets/voices/*.wav`, and the Italian ones in `voices/it`: `<crate>/tools/gen-voices.py`.
+- Instrument names in `music/assets/sounds` and `sounds/it`: `music/tools/gen-voices.py`.
 - Notes in `music/assets/sounds`: `music/tools/gen-sounds.sh notes`.
-- `animals/assets/sounds`: `animals/tools/gen-sounds.sh`. Run it after a change of a `<animal>.name` clip.
+- `animals/assets/sounds`: `animals/tools/gen-sounds.sh`.
 - `feed/assets/sounds`: `feed/tools/gen-effects.py`.
 - `music/assets/pictures`: `music/examples/draw-pictures.rs`.
 - `games/assets`: `games/tools/draw-menu.sh`.
@@ -427,13 +427,13 @@ Do not edit these files by hand. Change the script and run it again.
 - The menu stores the settings in the `settings` partition. Each game reads them at the start.
   When you change their format, change `MAGIC` in `games/src/settings.rs`.
 - When you move a partition, flash each game that has a new start address.
+- Each voice clip exists in English and in Italian. When you add one, add both.
 - `pack` has one reader and one writer. Change them together, then flash all affected games.
 
 ### Known Limitations
 
 - Flash is limited to 16 MB. Check the size of a game against its partition after each asset change.
-- The CI build and Clippy jobs fail. They compile the firmware for a PC, which is not possible.
-  Run the commands in "Lint and Format" instead. They must report nothing.
+- CI uses fixed versions of the `esp` toolchain. Rust 1.100.0.0 with GCC 16.1.0 cannot link the firmware.
 - esp-hal ignores the requested chunk size of a circular DMA buffer.
   Keep the buffer sizes in `firmware/src/audio.rs`, or the speaker repeats old sound.
 - The touch controller reports one finger only.

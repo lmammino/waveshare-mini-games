@@ -79,7 +79,7 @@ monitor. `Ctrl-C` exits the monitor, `Ctrl-R` resets the chip.
 A menu that starts the four games below, and shows the battery. **Press both side buttons (BOOT and PWR)
 together to leave a game.**
 
-**Hold the gear for two seconds to open the settings**: volume, brightness, and turning the board off. They
+**Hold the gear for two seconds to open the settings**: volume, brightness, the language of the voices (English or Italian), and turning the board off. They
 apply to all games and stay after a restart. **Press PWR alone for standby**, and again to go on. Standby starts
 by itself after 5 minutes without a touch or a movement, and after 10 more minutes the board turns off. PWR starts it again.
 
@@ -120,7 +120,9 @@ cd sand && cargo test
 ```
 
 The voices in all games were made with Eleven v4 through the `higgsfield` command (paid; `<game>/tools/gen-voices.py`).
-For free, but with less feeling, `gen-voices.sh` makes them with the `phonon` model in [Ollama](https://ollama.com).
+The Italian ones are in the folder `it` next to the English ones. The desktop versions speak Italian with
+`cargo run --release -p sim --bin animals -- italian`.
+For free, but with less feeling, `gen-voices.sh` makes the English ones with the `phonon` model in [Ollama](https://ollama.com).
 To use another voice (`ollama show phonon` lists them), run
 `VOICE="Fairy Godmother" sand/tools/gen-voices.sh` and rebuild.
 
@@ -144,7 +146,7 @@ cd animals && cargo test
 ```
 
 The sentences are in `animals/tools/gen-voices.py`, the cuts of the recordings in
-`animals/tools/gen-sounds.sh`; run them in that order after a change. Authors and licences are listed in
+`animals/tools/gen-sounds.sh`; the game says the name after the sound. Authors and licences are listed in
 [`animals/assets/CREDITS.md`](animals/assets/CREDITS.md). Things to tune: `VOLUME` and `BRIGHTNESS`
 in `firmware/src/bin/animals.rs`, shake sensitivity in `animals/src/shake.rs`, animation in
 `Game::animate` in `animals/src/lib.rs`.

@@ -88,6 +88,14 @@ pub fn read_settings(flash: FLASH<'_>) -> Settings {
     stored.flatten().unwrap_or_default()
 }
 
+/// The language for the games with packed clips.
+pub fn language(settings: Settings) -> pack::Language {
+    match settings.language() {
+        games::Language::English => pack::Language::English,
+        games::Language::Italian => pack::Language::Italian,
+    }
+}
+
 pub fn save_settings(flash: FLASH<'_>, settings: Settings) {
     let written = with_partition(flash, SETTINGS_PARTITION, |partition| {
         partition.write(0, &settings.to_bytes()).is_ok()

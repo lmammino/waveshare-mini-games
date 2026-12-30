@@ -9,7 +9,7 @@
 
 mod settings;
 
-pub use settings::{LEVELS, Settings};
+pub use settings::{LEVELS, Language, Settings};
 
 /// Screen size in pixels.
 pub const WIDTH: usize = 368;
@@ -46,7 +46,7 @@ const TEXT_TOP: i32 = 14;
 
 /// Icons of 40 x 40 pixels side by side, and below them labels of 200 x 32, as
 /// opacity with 4 bits per pixel. See `tools/menu.html`.
-static SHEET: &[u8; SHEET_WIDTH * 168 / 2] =
+static SHEET: &[u8; SHEET_WIDTH * 232 / 2] =
     include_bytes!(concat!(env!("OUT_DIR"), "/settings.alpha"));
 const SHEET_WIDTH: usize = 280;
 const ICON: i32 = 40;
@@ -69,6 +69,8 @@ enum Label {
     Volume,
     Brightness,
     TurnOff,
+    English,
+    Italiano,
 }
 
 /// The gear in the menu, and how long to hold it.
@@ -82,8 +84,14 @@ const ROW: (i32, i32) = (12, 356);
 const VOLUME_TOP: i32 = 64;
 const BRIGHTNESS_TOP: i32 = 176;
 const LEVEL_HEIGHT: i32 = 102;
-const OFF_TOP: i32 = 320;
-const OFF_HEIGHT: i32 = 76;
+const LANGUAGE_TOP: i32 = 288;
+const LANGUAGE_HEIGHT: i32 = 68;
+/// Two buttons side by side: their left edges and width, and where the words start in them.
+const LANGUAGE_LEFT: [i32; 2] = [12, 189];
+const LANGUAGE_WIDTH: i32 = 167;
+const LANGUAGE_WORD: [i32; 2] = [35, 36];
+const OFF_TOP: i32 = 368;
+const OFF_HEIGHT: i32 = 68;
 /// The first bar of a level, their width, and the distance to the next.
 const BAR_LEFT: i32 = 84;
 const BAR_WIDTH: i32 = 34;
@@ -219,6 +227,9 @@ impl Menu {
             // The screen never goes dark, or nobody would find the way back.
             self.settings.brightness = new_level(self.settings.brightness, x).max(1);
             self.dirty_bands |= bands(BRIGHTNESS_TOP, LEVEL_HEIGHT);
+        } else if in_row(LANGUAGE_TOP, LANGUAGE_HEIGHT) {
+            self.settings.language = Language::ALL[usize::from(x >= WIDTH as i32 / 2)];
+            self.dirty_bands |= bands(LANGUAGE_TOP, LANGUAGE_HEIGHT);
         } else if in_row(OFF_TOP, OFF_HEIGHT) {
             self.show(Page::Cards);
             return Some(Action::TurnOff);
@@ -312,7 +323,11 @@ impl Menu {
         out.fill(0);
         draw_icon(Icon::Back, (16, 10), WHITE, top, out);
         draw_label(Label::Settings, (62, 14), top, out);
-        let Settings { volume, brightness } = self.settings;
+        let Settings {
+            volume,
+            brightness,
+            language,
+        } = self.settings;
         for (upper, icon, label, level, color) in [
             (VOLUME_TOP, Icon::Speaker, Label::Volume, volume, BLUE),
             (
@@ -354,6 +369,34 @@ impl Menu {
                 );
             }
         }
+        for (i, (spoken, label)) in [
+            (Language::English, Label::English),
+            (Language::Italian, Label::Italiano),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let left = LANGUAGE_LEFT[i];
+            let color = if spoken == language { DARK_BLUE } else { PANEL };
+            draw_box(
+                (
+                    left,
+                    LANGUAGE_TOP,
+                    left + LANGUAGE_WIDTH,
+                    LANGUAGE_TOP + LANGUAGE_HEIGHT,
+                ),
+                24.0,
+                color,
+                top,
+                out,
+            );
+            draw_label(
+                label,
+                (left + LANGUAGE_WORD[i], LANGUAGE_TOP + 18),
+                top,
+                out,
+            );
+        }
         draw_box(
             (ROW.0, OFF_TOP, ROW.1, OFF_TOP + OFF_HEIGHT),
             24.0,
@@ -361,8 +404,8 @@ impl Menu {
             top,
             out,
         );
-        draw_icon(Icon::Power, (98, OFF_TOP + 18), WHITE, top, out);
-        draw_label(Label::TurnOff, (150, OFF_TOP + 22), top, out);
+        draw_icon(Icon::Power, (98, OFF_TOP + 14), WHITE, top, out);
+        draw_label(Label::TurnOff, (150, OFF_TOP + 18), top, out);
     }
 }
 
@@ -387,6 +430,7 @@ const GRAY: Color = [150, 150, 160];
 const PANEL: Color = [30, 30, 38];
 const BUTTON: Color = [68, 68, 80];
 const BLUE: Color = [80, 175, 255];
+const DARK_BLUE: Color = [30, 105, 190];
 const YELLOW: Color = [255, 205, 70];
 const DARK_RED: Color = [165, 40, 45];
 const WHITE: Color = [255; 3];
@@ -644,6 +688,22 @@ mod tests {
     }
 
     #[test]
+    fn the_language_changes_and_is_saved() {
+        let mut menu = Menu::new(Settings::default());
+        open_settings(&mut menu);
+        for (x, language) in [
+            (300, Language::Italian),
+            (60, Language::English),
+            (190, Language::Italian),
+        ] {
+            assert_eq!(menu.touch(x, LANGUAGE_TOP + 5), None);
+            assert_eq!(menu.settings().language(), language);
+        }
+        menu.touch(30, 30);
+        assert!(menu.update(20).save);
+    }
+
+    #[test]
     fn turning_off_saves_first() {
         let mut menu = Menu::new(Settings::default());
         open_settings(&mut menu);
@@ -677,6 +737,7 @@ mod tests {
             (320, 130),
             (40, 240),
             (100, 240),
+            (300, 320),
             (30, 30),
         ] {
             if (x, y) != (0, 0) {

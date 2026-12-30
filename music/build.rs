@@ -1,4 +1,4 @@
-//! Convert the pictures into packed pixels.
+//! Convert the pictures into packed pixels, and the sounds into packed clips.
 
 use std::{env, fs, path::Path};
 
@@ -26,7 +26,11 @@ const SCREENS: [&str; 18] = [
     "handpan",
 ];
 
+/// The noise of the packed names is this many times fainter than the voice (40 dB).
+const NAME_NOISE: u32 = 10_000;
+
 fn main() {
+    pack_sounds();
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=assets/pictures");
     let out = env::var("OUT_DIR").unwrap();
@@ -52,6 +56,33 @@ fn main() {
         }
     }
     fs::write(format!("{out}/pictures.packed"), pack::pack(&bytes)).unwrap();
+}
+
+/// `assets/sounds/piano.C4.wav` becomes `sounds/piano.C4.clip`, exactly. The
+/// spoken names, such as `piano.wav`, are rounded a little.
+fn pack_sounds() {
+    let out = env::var("OUT_DIR").unwrap();
+    for folder in ["sounds", "sounds/it"] {
+        println!("cargo:rerun-if-changed=assets/{folder}");
+        fs::create_dir_all(format!("{out}/{folder}")).unwrap();
+        for file in fs::read_dir(format!("assets/{folder}")).unwrap() {
+            let file = file.unwrap().path();
+            if file.extension().is_none_or(|e| e != "wav") {
+                continue;
+            }
+            let wav = fs::read(&file).unwrap();
+            let samples = pack::wav_pcm(&wav).as_chunks::<2>().0.iter();
+            let samples: Vec<i16> = samples.map(|s| i16::from_le_bytes(*s)).collect();
+            let name = file.file_stem().unwrap().to_str().unwrap();
+            let is_note = name.contains('.') || name == "cymbal";
+            let noise = (!is_note).then_some(NAME_NOISE);
+            fs::write(
+                format!("{out}/{folder}/{name}.clip"),
+                pack::pack_clip(&samples, noise),
+            )
+            .unwrap();
+        }
+    }
 }
 
 /// Ordered dithering hides the steps that RGB565 makes in smooth shading.

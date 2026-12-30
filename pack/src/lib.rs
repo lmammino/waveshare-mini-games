@@ -9,9 +9,11 @@
 extern crate alloc;
 
 mod clip;
+mod sound;
 #[cfg(feature = "write")]
 pub use clip::pack_clip;
 pub use clip::{Clip, Samples};
+pub use sound::{Language, Sound, SoundSamples};
 
 use miniz_oxide::inflate::{
     TINFLStatus,

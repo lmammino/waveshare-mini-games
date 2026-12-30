@@ -14,7 +14,7 @@ mod zoo;
 use core::f32::consts::TAU;
 
 pub use art::Art;
-pub use pack::Clip;
+pub use pack::{Language, Sound, SoundSamples};
 use shake::ShakeDetector;
 use sprites::{Pose, rgb565};
 use zoo::Home;
@@ -108,7 +108,7 @@ pub struct Update {
     /// Bit `n` is set when band `n` changed and must be redrawn.
     pub dirty_bands: u32,
     /// Sound to play now, replacing whatever is playing.
-    pub play: Option<Clip>,
+    pub play: Option<Sound>,
     /// Nobody is playing: dim the screen.
     pub dim: bool,
 }
@@ -132,13 +132,14 @@ pub struct Game {
     pose: Pose,
     lift: f32,
     shake: ShakeDetector,
-    play: Option<Clip>,
+    play: Option<Sound>,
+    language: Language,
     redraw_all: bool,
     art: Art,
 }
 
 impl Game {
-    pub fn new(seed: u32, art: Art) -> Self {
+    pub fn new(seed: u32, art: Art, language: Language) -> Self {
         let mut game = Self {
             animal: 0,
             order: core::array::from_fn(|i| i as u8),
@@ -155,6 +156,7 @@ impl Game {
             lift: 0.0,
             shake: ShakeDetector::new(),
             play: None,
+            language,
             redraw_all: false,
             art,
         };
@@ -176,8 +178,9 @@ impl Game {
         self.tapped_ms = Some(0);
         // Drumming on the screen keeps it bouncing but lets the sound finish.
         if self.sound_ms == 0 {
-            self.play = Some(self.animal().sound);
-            self.sound_ms = zoo::clip_ms(self.animal().sound);
+            let sound = self.animal().sound(self.language);
+            self.play = Some(sound);
+            self.sound_ms = zoo::sound_ms(sound);
         }
     }
 
@@ -334,6 +337,13 @@ impl Game {
         }
     }
 
+    fn introduction(&self) -> Sound {
+        Sound(
+            self.animal().hellos[self.language as usize][self.hello],
+            None,
+        )
+    }
+
     fn appear(&mut self) {
         if self.turn == self.order.len() {
             self.turn = 0;
@@ -343,7 +353,7 @@ impl Game {
         (self.here_ms, self.tapped_ms, self.leaving_ms, self.sound_ms) = (0, None, None, 0);
         // Any introduction but the previous one.
         self.hello = (self.hello + 1 + self.random() as usize % (zoo::HELLOS - 1)) % zoo::HELLOS;
-        self.play = Some(self.animal().hellos[self.hello]);
+        self.play = Some(self.introduction());
         self.redraw_all = true;
     }
 
@@ -474,7 +484,7 @@ mod tests {
         z: 0.0,
     });
 
-    fn run(g: &mut Game, ms: u32) -> std::vec::Vec<Clip> {
+    fn run(g: &mut Game, ms: u32) -> std::vec::Vec<Sound> {
         (0..ms / DT)
             .filter_map(|_| g.update(DT, STILL).play)
             .collect()
@@ -483,7 +493,7 @@ mod tests {
     fn new_game(seed: u32) -> Game {
         static ART: std::sync::OnceLock<Art> = std::sync::OnceLock::new();
         let unpack = || Art::unpacked(std::vec![0; Art::MEMORY].leak()).unwrap();
-        Game::new(seed, *ART.get_or_init(unpack))
+        Game::new(seed, *ART.get_or_init(unpack), Language::Italian)
     }
 
     #[test]
@@ -495,7 +505,7 @@ mod tests {
                 let mut seen = [false; ANIMALS.len()];
                 for _ in 0..ANIMALS.len() {
                     let said = run(&mut g, 1200);
-                    assert!(said.len() == 1 && said[0] == g.animal().hellos[g.hello]);
+                    assert!(said.len() == 1 && said[0] == g.introduction());
                     assert!(!seen[g.animal] && g.animal != previous);
                     (seen[g.animal], previous) = (true, g.animal);
                     g.next();
@@ -532,7 +542,7 @@ mod tests {
         g.tap();
         let said = run(&mut g, DT);
         assert!(
-            said.len() == 1 && said[0] == g.animal().sound,
+            said.len() == 1 && said[0] == g.animal().sound(Language::Italian),
             "cuts the introduction short"
         );
         g.tap();

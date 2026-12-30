@@ -19,8 +19,8 @@ use embedded_graphics_simulator::{
     sdl2::{Keycode, MouseButton},
 };
 use feed::{
-    ANIMALS, Accel, Art, BAND, BAND_BYTES, BANDS, Game, HEIGHT, SOUND_SAMPLE_RATE, Sound, Update,
-    WIDTH,
+    ANIMALS, Accel, Art, BAND, BAND_BYTES, BANDS, Game, HEIGHT, Language, SOUND_SAMPLE_RATE, Sound,
+    Update, WIDTH,
 };
 
 const FRAME_MS: u32 = 33;
@@ -36,7 +36,7 @@ fn main() {
         .unwrap_or(1);
     let mut display = new_display();
     let mut window = Window::new("Feed", &OutputSettingsBuilder::new().scale(scale).build());
-    let mut game = Game::new(std::process::id(), art());
+    let mut game = Game::new(std::process::id(), art(), language());
     let mut tilt = 0.0;
     let mut playing = None;
 
@@ -143,7 +143,7 @@ fn screenshots(dir: &str) {
     std::fs::create_dir_all(dir).unwrap();
     let settings = OutputSettingsBuilder::new().build();
     let mut display = new_display();
-    let mut game = Game::new(42, art());
+    let mut game = Game::new(42, art(), Language::English);
     let mut run = |game: &mut Game, ms: u32, name: &str| {
         for _ in 0..ms / 30 {
             let u = game.update(30, None);
@@ -170,5 +170,13 @@ fn screenshots(dir: &str) {
         run(&mut game, 5100, "happy");
         game.next();
         run(&mut game, 240, "");
+    }
+}
+
+/// `cargo run --bin feed -- italian` speaks Italian.
+fn language() -> Language {
+    match std::env::args().nth(1).as_deref() {
+        Some("italian") => Language::Italian,
+        _ => Language::English,
     }
 }

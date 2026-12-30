@@ -52,12 +52,12 @@ pub fn pack_pictures() {
     fs::write(format!("{out}/sprites.rs"), code).unwrap();
 }
 
-/// `assets/voices/cow.1.wav` becomes `voices/cow.1.clip`.
+/// `assets/voices/cow.1.wav` becomes `voices/cow.1.clip`. The Italian ones are in `voices/it`.
 ///
 /// `voice_noise` is `fainter` of [`pack::pack_clip`] for the voices; the other sounds stay exact.
 pub fn pack_sounds(voice_noise: Option<u32>) {
     let out = env::var("OUT_DIR").unwrap();
-    for folder in ["voices", "sounds"] {
+    for folder in ["voices", "voices/it", "sounds"] {
         println!("cargo::rerun-if-changed=assets/{folder}");
         fs::create_dir_all(format!("{out}/{folder}")).unwrap();
         for file in fs::read_dir(format!("assets/{folder}"))
@@ -75,7 +75,7 @@ pub fn pack_sounds(voice_noise: Option<u32>) {
                 let name = file.file_stem().unwrap().to_str().unwrap();
                 fs::write(
                     format!("{out}/{folder}/{name}.clip"),
-                    pack::pack_clip(&samples, voice_noise.filter(|_| folder == "voices")),
+                    pack::pack_clip(&samples, voice_noise.filter(|_| folder != "sounds")),
                 )
                 .unwrap();
             }

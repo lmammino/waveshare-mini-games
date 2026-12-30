@@ -15,8 +15,8 @@ use embedded_graphics_simulator::{
     sdl2::{Keycode, MouseButton},
 };
 use music::{
-    Accel, Art, BAND, BAND_BYTES, BANDS, Command, HEIGHT, Instrument, SAMPLE_RATE, Synth, Touch,
-    Toy, WIDTH,
+    Accel, Art, BAND, BAND_BYTES, BANDS, Command, HEIGHT, Instrument, Language, SAMPLE_RATE, Synth,
+    Touch, Toy, WIDTH,
 };
 use sdl2::audio::{AudioCallback, AudioSpecDesired};
 
@@ -54,7 +54,7 @@ fn main() {
     let mut window = Window::new("Music", &OutputSettingsBuilder::new().scale(scale).build());
     window.update(&display);
 
-    let synth = Arc::new(Mutex::new(Synth::new()));
+    let synth = Arc::new(Mutex::new(Synth::new(language())));
     let play = |c: Command| synth.lock().unwrap().command(c);
     let sdl = sdl2::init().unwrap();
     let audio = sdl.audio().unwrap();
@@ -194,7 +194,7 @@ fn demo(dir: &str) {
                 .collect(),
         };
         let mut toy = Toy::new(on);
-        let mut synth = Synth::new();
+        let mut synth = Synth::new(Language::English);
         let mut display = SimulatorDisplay::<Rgb565>::new(Size::new(HEIGHT as u32, WIDTH as u32));
         let mut sound = Vec::new();
         let picture = |name: &str, display: &SimulatorDisplay<Rgb565>| {
@@ -245,4 +245,12 @@ fn wav(samples: &[i16]) -> Vec<u8> {
     out.extend(bytes.to_le_bytes());
     out.extend(samples.iter().flat_map(|s| s.to_le_bytes()));
     out
+}
+
+/// `cargo run --bin music -- italian` speaks Italian.
+fn language() -> Language {
+    match std::env::args().nth(1).as_deref() {
+        Some("italian") => Language::Italian,
+        _ => Language::English,
+    }
 }

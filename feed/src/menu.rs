@@ -1,6 +1,6 @@
 //! Who is hungry, and what there is to eat.
 
-use pack::Clip;
+use pack::{Clip, Language, Sound};
 use sprites::Sprite;
 
 use crate::art;
@@ -16,7 +16,7 @@ pub struct Animal {
     /// Colour of the wall behind it.
     pub(crate) wall: [u8; 3],
     /// "The cow is hungry!"
-    pub(crate) hungry: [Clip; 2],
+    hungry: [[Clip; 2]; Language::COUNT],
 }
 
 pub struct Food {
@@ -25,7 +25,19 @@ pub struct Food {
     pub(crate) crumbs: [u8; 3],
     /// The sound of eating it, and "Yum! Banana!"
     pub(crate) bites: Clip,
-    pub(crate) yum: [Clip; 2],
+    yum: [[Clip; 2]; Language::COUNT],
+}
+
+impl Animal {
+    pub(crate) fn hungry(&self, language: Language) -> &[Clip; 2] {
+        &self.hungry[language as usize]
+    }
+}
+
+impl Food {
+    pub(crate) fn yum(&self, language: Language) -> &[Clip; 2] {
+        &self.yum[language as usize]
+    }
 }
 
 macro_rules! clip {
@@ -39,6 +51,22 @@ macro_rules! clip {
     };
 }
 
+/// Both variants of a sentence, in each language.
+macro_rules! voices {
+    ($name:literal) => {
+        [
+            [
+                clip!(concat!("voices/", $name, ".1")),
+                clip!(concat!("voices/", $name, ".2")),
+            ],
+            [
+                clip!(concat!("voices/it/", $name, ".1")),
+                clip!(concat!("voices/it/", $name, ".2")),
+            ],
+        ]
+    };
+}
+
 macro_rules! animal {
     ($name:literal, $face:ident, $mouth:expr, $wall:expr) => {
         Animal {
@@ -46,10 +74,7 @@ macro_rules! animal {
             face: &art::$face,
             mouth: $mouth,
             wall: $wall,
-            hungry: [
-                clip!(concat!("voices/", $name, ".1")),
-                clip!(concat!("voices/", $name, ".2")),
-            ],
+            hungry: voices!($name),
         }
     };
 }
@@ -61,10 +86,7 @@ macro_rules! food {
             picture: &art::$picture,
             crumbs: $crumbs,
             bites: clip!(concat!("sounds/", $bites)),
-            yum: [
-                clip!(concat!("voices/", $name, ".1")),
-                clip!(concat!("voices/", $name, ".2")),
-            ],
+            yum: voices!($name),
         }
     };
 }
@@ -98,18 +120,32 @@ pub static FOODS: [Food; 12] = [
 ];
 
 /// Said when everything is eaten, and when the animal is touched.
-pub(crate) static THANKS: [Clip; 3] = [
-    clip!("voices/thanks.1"),
-    clip!("voices/thanks.2"),
-    clip!("voices/thanks.3"),
+pub(crate) static THANKS: [[Clip; 3]; Language::COUNT] = [
+    [
+        clip!("voices/thanks.1"),
+        clip!("voices/thanks.2"),
+        clip!("voices/thanks.3"),
+    ],
+    [
+        clip!("voices/it/thanks.1"),
+        clip!("voices/it/thanks.2"),
+        clip!("voices/it/thanks.3"),
+    ],
 ];
-pub(crate) static MORE: [Clip; 3] = [
-    clip!("voices/more.1"),
-    clip!("voices/more.2"),
-    clip!("voices/more.3"),
+pub(crate) static MORE: [[Clip; 3]; Language::COUNT] = [
+    [
+        clip!("voices/more.1"),
+        clip!("voices/more.2"),
+        clip!("voices/more.3"),
+    ],
+    [
+        clip!("voices/it/more.1"),
+        clip!("voices/it/more.2"),
+        clip!("voices/it/more.3"),
+    ],
 ];
 
-/// Length of a clip in milliseconds.
-pub(crate) fn clip_ms(clip: Clip) -> u32 {
-    clip.len() * 1000 / SOUND_SAMPLE_RATE
+/// Length of a sound in milliseconds.
+pub(crate) fn sound_ms(sound: Sound) -> u32 {
+    sound.len() * 1000 / SOUND_SAMPLE_RATE
 }

@@ -5,8 +5,8 @@ pub struct SandColor {
     pub name: &'static str,
     /// RGB565 shades, so neighbouring grains can be told apart.
     pub shades: [u16; 4],
-    /// WAV file with the spoken name.
-    pub voice: &'static [u8],
+    /// WAV files with the spoken name: English and Italian.
+    pub voices: [&'static [u8]; 2],
 }
 
 macro_rules! color {
@@ -14,7 +14,10 @@ macro_rules! color {
         SandColor {
             name: $name,
             shades: shades($r, $g, $b),
-            voice: include_bytes!(concat!("../assets/voices/", $name, ".wav")),
+            voices: [
+                include_bytes!(concat!("../assets/voices/", $name, ".wav")),
+                include_bytes!(concat!("../assets/voices/it/", $name, ".wav")),
+            ],
         }
     };
 }
@@ -65,8 +68,7 @@ mod tests {
 
     #[test]
     fn voices_are_short_audible_16k_mono() {
-        for c in &COLORS {
-            let w = c.voice;
+        for (c, w) in COLORS.iter().flat_map(|c| c.voices.map(|w| (c, w))) {
             assert_eq!(
                 (&w[..4], &w[8..16]),
                 (&b"RIFF"[..], &b"WAVEfmt "[..]),

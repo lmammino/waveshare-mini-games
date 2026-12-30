@@ -18,6 +18,7 @@ use layout::{
     BARS, BASS_STRINGS, BONGOS, BRIDGE, DRUMS, GUITAR_STRINGS, HARP_STRINGS, LONG, PAN_NOTES,
     SHORT, STRING_LENGTH,
 };
+pub use pack::Language;
 pub use pictures::Art;
 use pictures::{Move, Pixel, Screen, Shape, StringLook, look};
 use shake::ShakeDetector;
@@ -794,19 +795,6 @@ fn draw_moving(
         }
     };
     pictures::draw_moved(art, out, x, pictures, &shape(on, part), &how);
-}
-
-/// The samples of a 16-bit mono WAV file as little-endian bytes; empty if malformed.
-fn wav_pcm(wav: &[u8]) -> &[u8] {
-    let mut rest = wav.get(12..).unwrap_or(&[]);
-    while let Some((head, body)) = rest.split_at_checked(8) {
-        let len = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
-        if &head[..4] == b"data" {
-            return &body[..len.min(body.len()) & !1];
-        }
-        rest = body.get(len.saturating_add(len & 1)..).unwrap_or(&[]);
-    }
-    &[]
 }
 
 #[cfg(test)]

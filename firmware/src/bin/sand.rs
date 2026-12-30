@@ -298,7 +298,9 @@ async fn main(spawner: Spawner) {
 
         if let Some(i) = update.announce {
             info!("colour: {}", COLORS[i].name);
-            PLAYER.signal(audio::Pcm(sand::wav_pcm(COLORS[i].voice)));
+            PLAYER.signal(audio::Pcm(sand::wav_pcm(
+                COLORS[i].voices[settings.language() as usize],
+            )));
         }
 
         // Draw each band while the previous one is on its way to the display.

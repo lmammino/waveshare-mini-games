@@ -6,7 +6,7 @@
 otadata,  data, ota,     0x9000,   0x2000
 settings, data, undefined, 0xB000, 0x1000
 menu,     app,  factory, 0x10000,  0x80000
-sand,     app,  ota_0,   0x90000,  0x80000
-animals,  app,  ota_1,   0x110000, 0x660000
-music,    app,  ota_2,   0x770000, 0x620000
-feed,     app,  ota_3,   0xD90000, 0x270000
+sand,     app,  ota_0,   0x90000,  0x90000
+animals,  app,  ota_1,   0x120000, 0x850000
+music,    app,  ota_2,   0x970000, 0x390000
+feed,     app,  ota_3,   0xD00000, 0x300000

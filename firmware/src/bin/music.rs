@@ -221,7 +221,7 @@ async fn main(_spawner: Spawner) {
     static SYNTH: StaticCell<Synth> = StaticCell::new();
     static URGENT: StaticCell<InterruptExecutor<2>> = StaticCell::new();
     let urgent = URGENT.init(InterruptExecutor::new(sw_int.software_interrupt2));
-    let synth = SYNTH.init_with(Synth::new);
+    let synth = SYNTH.init_with(|| Synth::new(home::language(settings)));
     urgent
         .start(Priority::Priority2)
         .spawn(audio_task(i2s_tx, ring, synth).unwrap());

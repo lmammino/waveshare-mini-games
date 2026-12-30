@@ -1,4 +1,4 @@
-use pack::Clip;
+use pack::{Clip, Language, Sound};
 
 use sprites::Sprite;
 
@@ -31,10 +31,18 @@ pub struct Animal {
     /// Colours of the sky and the ground.
     pub(crate) sky: [u8; 3],
     pub(crate) ground: [u8; 3],
-    /// Different introductions, such as "This is a cow.", and the
-    /// animal's sound followed by "Cow!".
-    pub hellos: [Clip; HELLOS],
-    pub sound: Clip,
+    /// Different introductions for each language, such as "This is a cow."
+    pub(crate) hellos: [[Clip; HELLOS]; Language::COUNT],
+    /// "Cow!" in each language.
+    names: [Clip; Language::COUNT],
+    call: Clip,
+}
+
+impl Animal {
+    /// The animal's sound followed by its name.
+    pub fn sound(&self, language: Language) -> Sound {
+        Sound(self.call, Some(self.names[language as usize]))
+    }
 }
 
 macro_rules! clip {
@@ -51,6 +59,19 @@ macro_rules! clip {
     };
 }
 
+macro_rules! hellos {
+    ($folder:literal, $name:literal) => {
+        [
+            clip!($folder, $name, ".1"),
+            clip!($folder, $name, ".2"),
+            clip!($folder, $name, ".3"),
+            clip!($folder, $name, ".4"),
+            clip!($folder, $name, ".5"),
+            clip!($folder, $name, ".6"),
+        ]
+    };
+}
+
 macro_rules! animal {
     ($name:literal, $sprite:ident, $home:ident, $sky:expr, $ground:expr) => {
         animal!($name, $sprite, $home, $sky, $ground, 0.0)
@@ -63,15 +84,12 @@ macro_rules! animal {
             below_feet: $below_feet,
             sky: $sky,
             ground: $ground,
-            hellos: [
-                clip!("voices", $name, ".1"),
-                clip!("voices", $name, ".2"),
-                clip!("voices", $name, ".3"),
-                clip!("voices", $name, ".4"),
-                clip!("voices", $name, ".5"),
-                clip!("voices", $name, ".6"),
+            hellos: [hellos!("voices", $name), hellos!("voices/it", $name)],
+            names: [
+                clip!("voices", $name, ".name"),
+                clip!("voices/it", $name, ".name"),
             ],
-            sound: clip!("sounds", $name, ""),
+            call: clip!("sounds", $name, ""),
         }
     };
 }
@@ -112,9 +130,9 @@ pub static ANIMALS: [Animal; 25] = [
     animal!("deer", DEER, Land, [185, 225, 215], [110, 170, 95]),
 ];
 
-/// Length of a clip in milliseconds.
-pub(crate) fn clip_ms(clip: Clip) -> u32 {
-    clip.len() * 1000 / SOUND_SAMPLE_RATE
+/// Length of a sound in milliseconds.
+pub(crate) fn sound_ms(sound: Sound) -> u32 {
+    sound.len() * 1000 / SOUND_SAMPLE_RATE
 }
 
 #[cfg(test)]
@@ -126,14 +144,17 @@ mod tests {
     #[test]
     fn clips_are_short_audible_16k_mono() {
         for a in &ANIMALS {
-            let hellos = a
-                .hellos
+            let mut clips = std::vec![(a.call, std::format!("sounds/{}", a.name), 150..4700)];
+            for (folder, (hellos, name)) in ["voices", "voices/it"]
                 .iter()
-                .zip(1..)
-                .map(|(c, n)| (*c, std::format!("voices/{}.{n}", a.name), 2500));
-            for (clip, file, longest) in
-                hellos.chain([(a.sound, std::format!("sounds/{}", a.name), 5500)])
+                .zip(a.hellos.iter().zip(a.names))
             {
+                clips.push((name, std::format!("{folder}/{}.name", a.name), 250..1500));
+                clips.extend(hellos.iter().zip(1..).map(|(hello, n)| {
+                    (*hello, std::format!("{folder}/{}.{n}", a.name), 500..3500)
+                }));
+            }
+            for (clip, file, length) in clips {
                 let w = std::fs::read(std::format!("assets/{file}.wav")).unwrap();
                 assert_eq!(
                     (&w[..4], &w[8..16]),
@@ -148,9 +169,9 @@ mod tests {
                 );
                 assert_eq!(u16::from_le_bytes([w[34], w[35]]), 16, "{file}: bits");
                 assert!(
-                    (500..longest).contains(&clip_ms(clip)),
+                    length.contains(&sound_ms(Sound(clip, None))),
                     "{file} lasts {} ms",
-                    clip_ms(clip)
+                    sound_ms(Sound(clip, None))
                 );
                 let samples: std::vec::Vec<i16> = pack::wav_pcm(&w)
                     .as_chunks::<2>()
@@ -176,7 +197,13 @@ mod tests {
                     "{file} changed when it was packed"
                 );
                 let peak = samples.iter().map(|s| s.unsigned_abs()).max();
-                assert!(peak > Some(12_000), "{file} is too quiet: {peak:?}");
+                // The calls are as loud as the voices, but some have lower peaks.
+                let least = if file.starts_with("voices") {
+                    12_000
+                } else {
+                    8_000
+                };
+                assert!(peak > Some(least), "{file} is too quiet: {peak:?}");
             }
         }
     }

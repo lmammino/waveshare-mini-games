@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Cut the recordings in animals/assets/recordings to the best few seconds, even
-# out their loudness and append the animal's name: "Moo! ... Cow!".
+# out their loudness. The game says the animal's name after them: "Moo! ... Cow!".
 #
 #   animals/tools/gen-sounds.sh [animal...]
 #
-# Needs ffmpeg, and the names made by tools/gen-voices.py.
+# Needs ffmpeg.
 set -euo pipefail
 
 cd "$(dirname "$0")/../assets"
@@ -67,8 +67,8 @@ for cut in "${CUTS[@]}"; do
     ffmpeg -v error -y -i "$TMP/b.wav" -c:a pcm_s16le "$TMP/c.wav"
     # As loud as the voice and all the others, so that none is startling.
     ../tools/level.sh "$TMP/c.wav"
-    ffmpeg -v error -y -i "$TMP/c.wav" -i "voices/$name.name.wav" -filter_complex \
-        "[0]apad=pad_dur=0.2[s];[s][1]concat=n=2:v=0:a=1" \
+    # A short pause before the name.
+    ffmpeg -v error -y -i "$TMP/c.wav" -af "apad=pad_dur=0.2" \
         -ar 16000 -ac 1 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags:a +bitexact "sounds/$name.wav"
     echo "$name: $(ffprobe -v error -show_entries format=duration -of csv=p=0 "sounds/$name.wav")s"
 done

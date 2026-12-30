@@ -94,8 +94,13 @@ fn reading((x, y): (f32, f32), shaking: u32) -> Accel {
 }
 
 fn speak(name: &str) {
+    // `cargo run --bin sand -- italian` speaks Italian.
+    let folder = match std::env::args().nth(1).as_deref() {
+        Some("italian") => "voices/it",
+        _ => "voices",
+    };
     let wav = format!(
-        "{}/../sand/assets/voices/{name}.wav",
+        "{}/../sand/assets/{folder}/{name}.wav",
         env!("CARGO_MANIFEST_DIR")
     );
     let player = if cfg!(target_os = "macos") {

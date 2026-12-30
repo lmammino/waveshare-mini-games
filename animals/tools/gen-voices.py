@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the spoken sentences in animals/assets/voices with Eleven v4 on Higgsfield.
 
-    animals/tools/gen-voices.py            # everything (about 40 credits)
+    animals/tools/gen-voices.py            # everything (about 80 credits)
     animals/tools/gen-voices.py cow.1 cow.name   # only these, recorded anew
 
 See animals/tools/eleven.py for what it needs. Run tools/gen-sounds.sh
@@ -14,6 +14,7 @@ import pathlib, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "animals/tools"))
 import eleven
+import italian
 
 ANIMALS = """cow horse pig sheep dog cat duck rooster frog goat donkey owl mouse monkey chick bat fly
 crab elephant giraffe kangaroo dolphin badger bird deer""".split()
@@ -31,11 +32,21 @@ for name in ANIMALS:
     LINES[f"{name}.6"] = f"[playfully] Peekaboo! It's {a} {name}!"
     LINES[f"{name}.name"] = f"[happily] {name.capitalize()}!"
 
+    this, funny, appeared = ("Questa", "buffa buffa", "apparsa") if italian.is_feminine(name) else ("Questo", "buffo buffo", "apparso")
+    it, un = italian.NAMES[name], italian.a(name)
+    LINES[f"it/{name}.1"] = f"[warmly] {this} è {un}."
+    LINES[f"it/{name}.2"] = f"[excited] Arriva {italian.the(name)}!"
+    LINES[f"it/{name}.3"] = f"[playfully] È {appeared} {un} {funny}!"
+    LINES[f"it/{name}.4"] = f"[excited] Guarda! È {un}!"
+    LINES[f"it/{name}.5"] = f"[warmly] Ciao, {it}!"
+    LINES[f"it/{name}.6"] = f"[playfully] Cucù! È {un}!"
+    LINES[f"it/{name}.name"] = f"[happily] {it.capitalize()}!"
+
 
 def voice(name):
-    animal, n = name.split(".")
-    turn = 6 if n == "name" else int(n) - 1
-    return eleven.VOICES[(ANIMALS.index(animal) + turn) % len(eleven.VOICES)]
+    animal, n = name.removeprefix(eleven.ITALIAN).split(".")
+    sentence = 6 if n == "name" else int(n) - 1
+    return eleven.turn(name, ANIMALS.index(animal) + sentence)
 
 
 if __name__ == "__main__":

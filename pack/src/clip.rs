@@ -29,10 +29,10 @@ impl Clip {
         self.len() == 0
     }
 
-    pub fn samples(&self) -> Samples {
+    pub const fn samples(&self) -> Samples {
         Samples {
             bits: Bits {
-                bytes: &self.0[4..],
+                bytes: self.0.split_at(4).1,
                 at: 0,
             },
             left: self.len(),
@@ -64,7 +64,8 @@ fn predict(order: u32, [a, b, c]: [i32; 3]) -> i32 {
     }
 }
 
-/// Unpacks a [`Clip`] while it plays.
+/// Unpacks a [`Clip`] while it plays. A clone goes on from the same place.
+#[derive(Clone)]
 pub struct Samples {
     bits: Bits,
     left: u32,
@@ -101,11 +102,14 @@ impl Iterator for Samples {
     }
 }
 
+#[derive(Clone)]
 struct Bits {
     bytes: &'static [u8],
     /// Position in bits.
     at: usize,
 }
+
+impl ExactSizeIterator for Samples {}
 
 impl Bits {
     /// At least the next 24 bits, at the top of the word. Past the end there are only ones.

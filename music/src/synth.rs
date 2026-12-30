@@ -6,10 +6,11 @@
 
 use core::f32::consts::TAU;
 
+use pack::{Clip as Packed, Language, Samples};
+
 use crate::{
     Instrument,
     layout::{HARP_STRINGS, PAN_NOTES},
-    wav_pcm,
 };
 
 pub const SAMPLE_RATE: u32 = 32_000;
@@ -34,11 +35,13 @@ pub enum Command {
 }
 
 macro_rules! clips {
-    ($($name:literal),*) => { [$(include_bytes!(concat!("../assets/sounds/", $name, ".wav"))),*] };
+    ($($name:literal),*) => {
+        [$(Packed::new(include_bytes!(concat!(env!("OUT_DIR"), "/sounds/", $name, ".clip")))),*]
+    };
 }
 
 /// C4 to G4, in the order of the keyboard.
-static PIANO: [&[u8]; 8] = clips![
+static PIANO: [Packed; 8] = clips![
     "piano.C4",
     "piano.Db4",
     "piano.D4",
@@ -48,7 +51,7 @@ static PIANO: [&[u8]; 8] = clips![
     "piano.Gb4",
     "piano.G4"
 ];
-static XYLOPHONE: [&[u8]; 6] = clips![
+static XYLOPHONE: [Packed; 6] = clips![
     "xylophone.C5",
     "xylophone.D5",
     "xylophone.E5",
@@ -56,10 +59,10 @@ static XYLOPHONE: [&[u8]; 6] = clips![
     "xylophone.A5",
     "xylophone.C6"
 ];
-static BELLS: [&[u8]; 6] = clips![
+static BELLS: [Packed; 6] = clips![
     "bell.C5", "bell.D5", "bell.E5", "bell.G5", "bell.A5", "bell.C6"
 ];
-static TRUMPET: [&[u8]; 6] = clips![
+static TRUMPET: [Packed; 6] = clips![
     "trumpet.C4",
     "trumpet.D4",
     "trumpet.E4",
@@ -68,20 +71,35 @@ static TRUMPET: [&[u8]; 6] = clips![
     "trumpet.C5"
 ];
 /// A held trumpet note repeats from this sample to its end, see `tools/loop.py`.
-const LOOP_FROM: usize = 12_800;
-static CYMBAL: [&[u8]; 1] = clips!["cymbal"];
-static NAMES: [&[u8]; Instrument::ALL.len()] = clips![
-    "piano",
-    "xylophone",
-    "guitar",
-    "bass",
-    "maracas",
-    "drums",
-    "bells",
-    "trumpet",
-    "harp",
-    "bongos",
-    "handpan"
+const LOOP_FROM: u32 = 12_800;
+static CYMBAL: [Packed; 1] = clips!["cymbal"];
+static NAMES: [[Packed; Instrument::ALL.len()]; Language::COUNT] = [
+    clips![
+        "piano",
+        "xylophone",
+        "guitar",
+        "bass",
+        "maracas",
+        "drums",
+        "bells",
+        "trumpet",
+        "harp",
+        "bongos",
+        "handpan"
+    ],
+    clips![
+        "it/piano",
+        "it/xylophone",
+        "it/guitar",
+        "it/bass",
+        "it/maracas",
+        "it/drums",
+        "it/bells",
+        "it/trumpet",
+        "it/harp",
+        "it/bongos",
+        "it/handpan"
+    ],
 ];
 
 /// How a string is made and what it sounds like.
@@ -531,11 +549,12 @@ impl Steel {
 }
 
 /// A recording being played.
-#[derive(Clone, Copy)]
 struct Clip {
-    pcm: &'static [u8],
+    samples: Samples,
+    /// Once only this many samples are left, `again` starts there; 0 if it doesn't repeat.
+    repeats: usize,
     /// Goes on with this when it ends, for as long as it is held.
-    again: &'static [u8],
+    again: Option<Samples>,
     level: f32,
     /// Multiplies `level` for every sample: 1.0, or less to fade out quickly.
     fade: f32,
@@ -544,12 +563,29 @@ struct Clip {
 }
 
 const SILENCE: Clip = Clip {
-    pcm: &[],
-    again: &[],
+    samples: Packed::new(&[0; 4]).samples(),
+    repeats: 0,
+    again: None,
     level: 0.0,
     fade: 1.0,
     key: u8::MAX,
 };
+
+impl Clip {
+    fn next(&mut self) -> Option<i16> {
+        if self.repeats > 0 && self.samples.len() == self.repeats {
+            self.again = Some(self.samples.clone());
+        }
+        self.samples.next().or_else(|| {
+            self.samples = self.again.clone()?;
+            self.samples.next()
+        })
+    }
+
+    fn stop_repeating(&mut self) {
+        (self.repeats, self.again) = (0, None);
+    }
+}
 /// Fades to nothing in about 20 ms.
 const STOP: f32 = 0.99;
 /// The same for a trumpet, more gently, and in a room.
@@ -600,16 +636,11 @@ pub struct Synth {
     peak: f32,
     gain: f32,
     rng: Rng,
-}
-
-impl Default for Synth {
-    fn default() -> Self {
-        Self::new()
-    }
+    language: Language,
 }
 
 impl Synth {
-    pub fn new() -> Self {
+    pub fn new(language: Language) -> Self {
         Self {
             strings: [Str::REST; HARP_STRINGS],
             strung: Instrument::Guitar,
@@ -623,12 +654,13 @@ impl Synth {
             maracas: [Maraca::new(2700.0), Maraca::new(3500.0)],
             drums: [Drum::REST; DRUMS.len()],
             pan: [Steel::REST; PAN.len()],
-            clips: [SILENCE; 10],
+            clips: [const { SILENCE }; 10],
             ringing: 1.0,
             ringing_fade: 1.0,
             peak: 0.0,
             gain: 1.0,
             rng: Rng(0x2545_F491),
+            language,
         }
     }
 
@@ -637,17 +669,18 @@ impl Synth {
             Command::Switch(to) => {
                 self.ringing_fade = STOP;
                 for c in &mut self.clips {
-                    (c.fade, c.again) = (STOP, &[]);
+                    c.fade = STOP;
+                    c.stop_repeating();
                 }
-                self.play(NAMES[to as usize], u8::MAX, 1.0);
+                self.play(NAMES[self.language as usize][to as usize], u8::MAX, 1.0);
             }
             Command::Strike(on, key) => {
-                let notes: &[&[u8]] = match on {
+                let notes: &[Packed] = match on {
                     Instrument::Piano => &PIANO,
                     Instrument::Bells => &BELLS,
                     _ => &XYLOPHONE,
                 };
-                let Some(wav) = notes.get(usize::from(key)) else {
+                let Some(&note) = notes.get(usize::from(key)) else {
                     return;
                 };
                 // The hammer stops the same string's old vibration.
@@ -662,7 +695,7 @@ impl Synth {
                 } else {
                     level
                 };
-                self.play(wav, key, level);
+                self.play(note, key, level);
             }
             Command::Pluck(on, string, spot) => {
                 let Some(kind) = kinds(on).get(usize::from(string)) else {
@@ -705,17 +738,12 @@ impl Synth {
                 self.drums[which].hit(&DRUMS[which], edge);
             }
             Command::Blow(note) => {
-                let Some(wav) = TRUMPET.get(usize::from(note)) else {
+                let Some(&clip) = TRUMPET.get(usize::from(note)) else {
                     return;
                 };
                 self.stop_blowing();
-                self.play(wav, BLOWN + note, 1.5);
-                if let Some(c) = self
-                    .clips
-                    .iter_mut()
-                    .find(|c| c.key == BLOWN + note && c.fade == 1.0)
-                {
-                    c.again = c.pcm.get(LOOP_FROM * 2..).unwrap_or(&[]);
+                if let Some(c) = self.play(clip, BLOWN + note, 1.5) {
+                    c.repeats = clip.len().saturating_sub(LOOP_FROM) as usize;
                 }
             }
             Command::Stop => self.stop_blowing(),
@@ -748,17 +776,18 @@ impl Synth {
         }
     }
 
-    fn play(&mut self, wav: &'static [u8], key: u8, level: f32) {
+    fn play(&mut self, clip: Packed, key: u8, level: f32) -> Option<&mut Clip> {
         // Take a free place, or the one closest to its end.
-        if let Some(c) = self.clips.iter_mut().min_by_key(|c| c.pcm.len()) {
-            *c = Clip {
-                pcm: wav_pcm(wav),
-                again: &[],
-                level,
-                fade: 1.0,
-                key,
-            };
-        }
+        let c = self.clips.iter_mut().min_by_key(|c| c.samples.len())?;
+        *c = Clip {
+            samples: clip.samples(),
+            repeats: 0,
+            again: None,
+            level,
+            fade: 1.0,
+            key,
+        };
+        Some(c)
     }
 
     /// Compute the next samples of the mix.
@@ -825,23 +854,16 @@ impl Synth {
                     self.pan = [Steel::REST; PAN.len()];
                 }
             }
-            for c in self.clips.iter_mut().filter(|c| !c.pcm.is_empty()) {
-                let mut rest = &mut mix[..];
-                loop {
-                    let (now, later) = c.pcm.split_at(c.pcm.len().min(rest.len() * 2));
-                    let (part, after) = rest.split_at_mut(now.len() / 2);
-                    for (m, s) in part.iter_mut().zip(now.as_chunks::<2>().0) {
-                        *m += f32::from(i16::from_le_bytes(*s)) * (c.level / 32_768.0);
-                        c.level *= c.fade;
-                    }
-                    (c.pcm, rest) = (later, after);
-                    if rest.is_empty() || c.again.is_empty() {
+            for c in self.clips.iter_mut().filter(|c| c.samples.len() > 0) {
+                for m in mix.iter_mut() {
+                    let Some(s) = c.next() else {
                         break;
-                    }
-                    c.pcm = c.again;
+                    };
+                    *m += f32::from(s) * (c.level / 32_768.0);
+                    c.level *= c.fade;
                 }
                 if c.level < 1e-3 {
-                    (c.pcm, c.again) = (&[], &[]);
+                    *c = SILENCE;
                 }
             }
 
@@ -889,7 +911,7 @@ mod tests {
     use std::{vec, vec::Vec};
 
     fn play(commands: &[Command], ms: usize) -> Vec<f32> {
-        let mut s = Synth::new();
+        let mut s = Synth::new(Language::English);
         commands.iter().for_each(|c| s.command(*c));
         let mut out = vec![0i16; ms * SAMPLE_RATE as usize / 1000];
         s.render(&mut out);
@@ -980,7 +1002,7 @@ mod tests {
 
     #[test]
     fn the_loudest_mess_does_not_clip_or_blow_up() {
-        let mut s = Synth::new();
+        let mut s = Synth::new(Language::English);
         let mut out = [0i16; 320];
         let mut rng = Rng(7);
         for i in 0..3000u32 {
@@ -1050,7 +1072,7 @@ mod tests {
     #[test]
     fn trumpet_notes_go_on_evenly_until_stopped() {
         for note in 0..6 {
-            let mut s = Synth::new();
+            let mut s = Synth::new(Language::English);
             s.command(Command::Blow(note));
             let mut out = vec![0i16; 6 * SAMPLE_RATE as usize];
             s.render(&mut out);
@@ -1072,12 +1094,12 @@ mod tests {
 
     #[test]
     fn switching_silences_the_strings() {
-        let mut s = Synth::new();
+        let mut s = Synth::new(Language::English);
         s.command(Command::Pluck(Instrument::Guitar, 0, 0.3));
         let mut out = [0i16; 3200];
         s.render(&mut out);
         s.command(Command::Switch(Instrument::Bass));
-        s.clips = [SILENCE; 10];
+        s.clips = [const { SILENCE }; 10];
         s.render(&mut out);
         assert!(out[2000..].iter().all(|v| v.unsigned_abs() < 10));
     }

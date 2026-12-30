@@ -10,6 +10,9 @@ import json, os, pathlib, re, subprocess, sys, tempfile, urllib.request
 LEVEL = pathlib.Path(__file__).resolve().parent / "level.sh"
 # They take turns, so that each thing is heard in more than one voice.
 VOICES = ["Gracie", "Pixie", "Archie"]
+ITALIAN_VOICES = ["Gracie", "Leo"]
+# Names of Italian clips start with this. It is also their folder.
+ITALIAN = "it/"
 
 
 def higgsfield(*args):
@@ -64,15 +67,22 @@ def record(raw, wav, sentence, voice_id, again, loudness, rate):
     loudness(wav)
 
 
+def turn(name, n):
+    """The voice whose turn it is, in the language of the clip."""
+    voices = ITALIAN_VOICES if name.startswith(ITALIAN) else VOICES
+    return voices[n % len(voices)]
+
+
 def main(script, lines, voice, loudness=to_level, folder="voices", rate=16000):
-    """`lines`: file name to sentence; `voice`: file name to one of VOICES."""
+    """`lines`: file name to sentence; `voice`: file name to the name of the voice."""
     game = pathlib.Path(script).resolve().parents[1]
     out = game / "assets" / folder
     keep = pathlib.Path(os.environ.get("RAW", tempfile.gettempdir() + "/voices")) / game.name
-    keep.mkdir(parents=True, exist_ok=True)
+    for folder in (out, keep):
+        (folder / ITALIAN).mkdir(parents=True, exist_ok=True)
     listed = higgsfield("voices", "list")
     listed = listed if isinstance(listed, list) else next(v for v in listed.values() if isinstance(v, list))
-    ids = {v["name"]: v["id"] for v in listed if v["name"] in VOICES}
+    ids = {v["name"]: v["id"] for v in listed if v["name"] in VOICES + ITALIAN_VOICES}
     names = sys.argv[1:] or list(lines)
     failed = 0
     with cf.ThreadPoolExecutor(5) as pool:  # the plan allows six at a time

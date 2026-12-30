@@ -27,7 +27,7 @@ fn main() {
     )
     .unwrap();
     // Two pixels per byte, the left one in the low half.
-    let sheet = read("settings", (280, 168));
+    let sheet = read("settings", (280, 232));
     let pairs = sheet.as_chunks::<2>().0.iter();
     let packed: Vec<u8> = pairs.map(|[a, b]| a[0] >> 4 | b[0] & 0xF0).collect();
     fs::write(format!("{out}/settings.alpha"), packed).unwrap();

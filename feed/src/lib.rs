@@ -17,8 +17,8 @@ use core::f32::consts::{PI, TAU};
 
 pub use art::Art;
 pub use menu::{ANIMALS, Animal, FOODS, Food, SOUND_SAMPLE_RATE};
-use menu::{MORE, THANKS, clip_ms};
-use pack::{Clip, Samples};
+use menu::{MORE, THANKS, sound_ms};
+pub use pack::{Language, Sound, SoundSamples};
 use shake::ShakeDetector;
 use sprites::{Pose, Sprite, rgb565};
 
@@ -67,40 +67,6 @@ pub struct Accel {
     pub x: f32,
     pub y: f32,
     pub z: f32,
-}
-
-/// One clip, or two in a row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Sound(pub Clip, pub Option<Clip>);
-
-impl Sound {
-    pub fn samples(self) -> SoundSamples {
-        SoundSamples {
-            now: self.0.samples(),
-            then: self.1,
-        }
-    }
-
-    fn ms(self) -> u32 {
-        clip_ms(self.0) + self.1.map_or(0, clip_ms)
-    }
-}
-
-/// Unpacks a [`Sound`] while it plays.
-pub struct SoundSamples {
-    now: Samples,
-    then: Option<Clip>,
-}
-
-impl Iterator for SoundSamples {
-    type Item = i16;
-
-    fn next(&mut self) -> Option<i16> {
-        self.now.next().or_else(|| {
-            self.now = self.then.take()?.samples();
-            self.now.next()
-        })
-    }
 }
 
 /// What the platform has to do after an update.
@@ -166,13 +132,14 @@ pub struct Game {
     lean: f32,
     shake: ShakeDetector,
     play: Option<Sound>,
+    language: Language,
     scene: Scene,
     redraw_all: bool,
     art: Art,
 }
 
 impl Game {
-    pub fn new(seed: u32, art: Art) -> Self {
+    pub fn new(seed: u32, art: Art, language: Language) -> Self {
         let mut game = Self {
             animal: 0,
             animals: Bag::new(),
@@ -191,6 +158,7 @@ impl Game {
             lean: 0.0,
             shake: ShakeDetector::new(),
             play: None,
+            language,
             scene: Scene::default(),
             redraw_all: false,
             art,
@@ -226,8 +194,9 @@ impl Game {
         }
         self.tickled_ms = Some(0);
         if self.sound_ms == 0 && nearest.is_some() {
-            let n = self.random(MORE.len());
-            self.say(Sound(MORE[n], None));
+            let more = &MORE[self.language as usize];
+            let n = self.random(more.len());
+            self.say(Sound(more[n], None));
         }
     }
 
@@ -291,7 +260,7 @@ impl Game {
                     self.eaten = food;
                     self.chewing_ms = Some(0);
                     self.tickled_ms = None;
-                    let yum = FOODS[food].yum[self.random(2)];
+                    let yum = FOODS[food].yum(self.language)[self.random(2)];
                     self.say(Sound(FOODS[food].bites, Some(yum)));
                     self.naming_ms = self.sound_ms;
                 }
@@ -311,8 +280,9 @@ impl Game {
         match self.happy_ms {
             None => {
                 self.happy_ms = Some(0);
-                let n = self.random(THANKS.len());
-                self.say(Sound(THANKS[n], None));
+                let thanks = &THANKS[self.language as usize];
+                let n = self.random(thanks.len());
+                self.say(Sound(thanks[n], None));
             }
             Some(MIN_HAPPY_MS..) => self.next(),
             Some(_) => {}
@@ -321,7 +291,7 @@ impl Game {
 
     fn say(&mut self, sound: Sound) {
         self.play = Some(sound);
-        self.sound_ms = sound.ms();
+        self.sound_ms = sound_ms(sound);
     }
 
     fn appear(&mut self) {
@@ -335,7 +305,7 @@ impl Game {
         ) = (None, None, None, None);
         (self.here_ms, self.naming_ms) = (0, 0);
         let n = self.random(2);
-        self.say(Sound(self.animal().hungry[n], None));
+        self.say(Sound(self.animal().hungry(self.language)[n], None));
         self.redraw_all = true;
     }
 
@@ -772,6 +742,7 @@ mod tests {
     use super::*;
     use std::vec::Vec;
 
+    const SPOKEN: Language = Language::Italian;
     const DT: u32 = 30;
     const STILL: Option<Accel> = Some(Accel {
         x: 0.0,
@@ -782,7 +753,7 @@ mod tests {
     fn new_game(seed: u32) -> Game {
         static ART: std::sync::OnceLock<Art> = std::sync::OnceLock::new();
         let unpack = || Art::unpacked(std::vec![0; Art::MEMORY].leak()).unwrap();
-        Game::new(seed, *ART.get_or_init(unpack))
+        Game::new(seed, *ART.get_or_init(unpack), SPOKEN)
     }
 
     fn run(g: &mut Game, ms: u32) -> Vec<Sound> {
@@ -796,7 +767,7 @@ mod tests {
         let name = |s: &Sound| {
             FOODS
                 .iter()
-                .find(|f| f.yum.iter().any(|&y| Some(y) == s.1))
+                .find(|f| f.yum(SPOKEN).iter().any(|&y| Some(y) == s.1))
                 .map(|f| f.name)
         };
         said.iter().filter_map(name).collect()
@@ -807,7 +778,7 @@ mod tests {
         let mut g = new_game(5);
         let animal = g.animal;
         let said = run(&mut g, 2000);
-        assert!(said.len() == 1 && g.animal().hungry.contains(&said[0].0));
+        assert!(said.len() == 1 && g.animal().hungry(SPOKEN).contains(&said[0].0));
         for i in [2, 0, 1] {
             let food = g.foods()[i].unwrap().name;
             g.touch(PLATES[i] as i32 + 20, 380);
@@ -837,7 +808,7 @@ mod tests {
             if let Some(s) = g.update(DT, STILL).play {
                 assert!(now + 60 >= quiet_at, "cuts the previous one short");
                 if s.1.is_some() {
-                    quiet_at = now + s.ms();
+                    quiet_at = now + sound_ms(s);
                 }
                 said.push(s);
             }
@@ -854,7 +825,7 @@ mod tests {
         run(&mut g, 2500);
         g.touch(180, 150);
         let said = run(&mut g, DT);
-        assert!(said.len() == 1 && MORE.contains(&said[0].0));
+        assert!(said.len() == 1 && MORE[SPOKEN as usize].contains(&said[0].0));
         g.touch(180, 150);
         assert!(run(&mut g, DT).is_empty(), "not all the time");
         assert!(g.foods().iter().all(Option::is_some));
@@ -901,7 +872,7 @@ mod tests {
 
     #[test]
     fn two_clips_play_in_a_row() {
-        let (a, b) = (THANKS[0], MORE[0]);
+        let (a, b) = (THANKS[0][0], MORE[0][0]);
         assert!(
             Sound(a, Some(b))
                 .samples()

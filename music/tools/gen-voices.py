@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the spoken names of the instruments in music/assets/sounds with Eleven v4 on Higgsfield.
 
-    music/tools/gen-voices.py              # everything (about 3 credits)
+    music/tools/gen-voices.py              # everything (about 6 credits)
     music/tools/gen-voices.py harp bells   # only these, recorded anew
 
 See animals/tools/eleven.py for what it needs. File names must match NAMES in
@@ -22,11 +22,15 @@ LINES = {i: f"[excited] {i.capitalize()}!" for i in INSTRUMENTS}
 LINES["bass"] = "[excited] Base guitar!"
 LINES["handpan"] = "[excited] Hand pan!"
 
+INSTRUMENTS_IT = """pianoforte xilofono chitarra basso maracas batteria campanelle tromba arpa bonghi
+handpan""".split()
+LINES |= {f"it/{i}": f"[excited] {it.capitalize()}!" for i, it in zip(INSTRUMENTS, INSTRUMENTS_IT, strict=True)}
+
 
 def voice(name):
     if name == "handpan":
         return "Archie"  # Pixie makes it sound like "hand pen"
-    return eleven.VOICES[INSTRUMENTS.index(name) % len(eleven.VOICES)]
+    return eleven.turn(name, INSTRUMENTS.index(name.removeprefix(eleven.ITALIAN)))
 
 
 def to_notes(wav):

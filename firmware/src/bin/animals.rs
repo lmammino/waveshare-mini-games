@@ -62,7 +62,7 @@ const _: () = assert!(SOUND_SAMPLE_RATE == audio::SAMPLE_RATE);
 const _: () =
     assert!(WIDTH == board::LCD_WIDTH as usize && animals::HEIGHT == board::LCD_HEIGHT as usize);
 
-static PLAYER: audio::Player<pack::Samples> = audio::Player::new();
+static PLAYER: audio::Player<animals::SoundSamples> = audio::Player::new();
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -258,7 +258,7 @@ async fn main(spawner: Spawner) {
     );
 
     // ── Main loop ─────────────────────────────────────────────────────────
-    let mut game = Game::new(Rng::new().random(), art);
+    let mut game = Game::new(Rng::new().random(), art, home::language(settings));
     let mut frames = 0u32;
     let mut stats_at = Instant::now();
     let mut brightness = 0;
