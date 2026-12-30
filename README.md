@@ -214,3 +214,11 @@ the tiny register-level readers used for touch, RTC, battery and accelerometer.
   framebuffer. The CO5300 requires every row range written to start and end on even lines.
 - The launcher firmware clocks QSPI at 40 MHz (the `hello` example stays at a conservative 10 MHz).
 - The factory demo can be restored from Waveshare's repo (`Firmware/`, flash at offset 0x0).
+
+## Licence
+
+The code is under MIT or Apache-2.0, at your choice. The pictures and sounds are not all: they keep the
+licences of their authors, listed in [`animals/assets/CREDITS.md`](animals/assets/CREDITS.md),
+[`feed/assets/CREDITS.md`](feed/assets/CREDITS.md) and [`music/assets/CREDITS.md`](music/assets/CREDITS.md).
+Most animal recordings need attribution, some are share-alike, and the chick, the bat and the dolphin are
+for non-commercial use only. The spoken voices, also those in `sand/assets/voices`, were made with Eleven v4 on Higgsfield.

@@ -9,7 +9,7 @@ under the MIT licence (`pictures/LICENSE`). `sheep.png` is their "Ewe".
 
 `recordings/` holds the originals from Wikimedia Commons, and from SoundBible. `sounds/*.wav` are cut, denoised and
 levelled versions of them (the owl, giraffe and dolphin are also raised in pitch) followed by the spoken name. Where the
-original is CC BY-SA, so is the version in `sounds/`. **The chick and the bat are non-commercial only.**
+original is CC BY-SA, so is the version in `sounds/`. **The chick, the bat and the dolphin are non-commercial only.**
 
 | File | Original | Author | Licence |
 | --- | --- | --- | --- |
