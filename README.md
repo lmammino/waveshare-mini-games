@@ -79,13 +79,19 @@ monitor. `Ctrl-C` exits the monitor, `Ctrl-R` resets the chip.
 A menu that starts the four games below, and shows the battery. **Press both side buttons (BOOT and PWR)
 together to leave a game.**
 
+**Hold the gear for two seconds to open the settings**: volume, brightness, and turning the board off. They
+apply to all games and stay after a restart. **Press PWR alone for standby**, and again to go on. Standby starts
+by itself after 5 minutes without a touch or a movement, and after 10 more minutes the board turns off. PWR starts it again.
+
+![](docs/screenshots/games-settings.png)
+
 | ![](docs/screenshots/games-menu.png) | ![](docs/screenshots/games-charging.png) | ![](docs/screenshots/games-chosen.png) |
 | --- | --- | --- |
 
 ```sh
 firmware/tools/flash-games.sh          # the menu and all games (replaces what is on the board)
 firmware/tools/flash-games.sh music    # only one of them, after a change
-cd sim && cargo run --bin games        # desktop: click = start, B and C change the battery
+cd sim && cargo run --bin games        # desktop: click = start, hold the gear = settings, B and C change the battery
 ```
 
 Each game is a program of its own in its own flash partition (`firmware/partitions-games.csv`). The menu
@@ -94,7 +100,7 @@ restart leads back to the menu; see `firmware/src/home.rs`. The menu appears onc
 BOOT is released. Do not keep holding PWR: the power chip switches the board off after several seconds.
 
 The cards are drawn by `games/tools/draw-menu.sh` from `games/tools/menu.html`. To add a game, add a
-partition, a `Game` and a card, and call `home::menu_comes_next` and `home::Buttons` in its binary.
+partition, a `Game` and a card, and call `home::menu_comes_next`, `home::read_settings` and `home::Buttons` in its binary.
 
 `cargo run --release --bin <game>` still puts a single game on the board. That replaces the menu.
 

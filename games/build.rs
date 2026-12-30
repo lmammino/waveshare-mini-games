@@ -1,5 +1,5 @@
-//! Converts `assets/menu.png` to big-endian RGB565, and `assets/glyphs.png` to
-//! one byte of opacity per pixel.
+//! Converts `assets/menu.png` to big-endian RGB565, `assets/glyphs.png` to one
+//! byte of opacity per pixel, and `assets/settings.png` to half a byte.
 
 use std::{env, fs};
 
@@ -26,6 +26,11 @@ fn main() {
         glyphs.iter().map(|p| p[0]).collect::<Vec<_>>(),
     )
     .unwrap();
+    // Two pixels per byte, the left one in the low half.
+    let sheet = read("settings", (280, 168));
+    let pairs = sheet.as_chunks::<2>().0.iter();
+    let packed: Vec<u8> = pairs.map(|[a, b]| a[0] >> 4 | b[0] & 0xF0).collect();
+    fs::write(format!("{out}/settings.alpha"), packed).unwrap();
 }
 
 fn read(name: &str, size: (u32, u32)) -> Vec<[u8; 3]> {

@@ -1,10 +1,11 @@
 <!doctype html>
-<!-- The picture behind the menu. tools/draw-menu.sh turns it into assets/menu.png and assets/glyphs.png.
+<!-- The picture behind the menu. tools/draw-menu.sh turns it into assets/menu.png,
+     assets/glyphs.png and assets/settings.png.
      The cards must be where src/lib.rs expects them. -->
 <meta charset="utf-8">
 <style>
   * { margin: 0; box-sizing: border-box }
-  body { background: #000; width: 368px; height: 508px; position: relative; overflow: hidden;
+  body { background: #000; width: 368px; height: 690px; position: relative; overflow: hidden;
          font-family: "Arial Rounded MT Bold", "Nunito", sans-serif; color: #fff }
   h1 { position: absolute; left: 24px; top: 14px; font-size: 27px; font-weight: normal; line-height: 32px }
   .card { position: absolute; width: 167px; height: 184px; border-radius: 30px; overflow: hidden }
@@ -14,6 +15,9 @@
   .card img { position: absolute; filter: drop-shadow(0 3px 3px #0004) }
   #glyphs { position: absolute; left: 0; top: 448px; width: 368px; height: 60px; background: #000 }
   #glyphs span { position: absolute; top: 0; width: 24px; height: 32px; line-height: 32px; font-size: 24px; text-align: center }
+  #settings { position: absolute; left: 0; top: 508px; width: 280px; height: 168px; background: #000 }
+  #settings svg { position: absolute; left: 0; top: 0 }
+  #settings span { position: absolute; left: 0; width: 200px; height: 32px; line-height: 32px; font-size: 27px }
 </style>
 <h1>Let’s play!</h1>
 <div class="card" style="left:12px;top:58px;background:linear-gradient(#38285f,#d8688a)"><canvas id="sand" width="167" height="184"></canvas><b>Sand</b></div>
@@ -35,6 +39,22 @@
   <img src="../../feed/assets/pictures/apple.png" style="left:108px;top:124px;height:50px">
 </div>
 <div id="glyphs"></div>
+<!-- Icons of 40 x 40 and labels of 200 x 32, in the order of `Icon` and `Label` in src/lib.rs. -->
+<div id="settings">
+  <svg width="280" height="40" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(20 20)"><circle r="8.5" stroke-width="5"/><g id="teeth" stroke-width="6" stroke-linecap="butt"></g></g>
+    <path d="M65 8 L53 20 L65 32"/>
+    <path d="M87 16 H93 L101 9 V31 L93 24 H87 Z" fill="#fff"/><path d="M107 14 Q111 20 107 26 M112 9 Q119 20 112 31"/>
+    <g transform="translate(140 20)"><circle r="6.5" fill="#fff"/><g id="rays"></g></g>
+    <path d="M180 7 V19 M171 12 A12 12 0 1 0 189 12"/>
+    <path d="M210 20 H230" stroke-width="5"/>
+    <path d="M250 20 H270 M260 10 V30" stroke-width="5"/>
+  </svg>
+  <span style="top:40px">Settings</span>
+  <span style="top:72px">Volume</span>
+  <span style="top:104px">Brightness</span>
+  <span style="top:136px">Turn off</span>
+</div>
 <script>
   // Layers of sand, grain by grain.
   const c = document.getElementById('sand').getContext('2d'), g = 3;
@@ -54,6 +74,10 @@
   const note = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" fill="#fff"><ellipse cx="0" cy="0" rx="8" ry="6" transform="rotate(-20)"/><path d="M5 -2 V-32 Q8 -22 18 -19 Q20 -12 15 -5 Q16 -14 8 -17 V-2z"/></g>`;
   s += note(108, 60, .9) + note(137, 48, .7);
   document.getElementById('music').innerHTML = s;
+  // The gear and the sun.
+  const around = (from, to) => [...Array(8).keys()].map(i => `<path d="M0 ${from} V${to}" transform="rotate(${i * 45})"/>`).join('');
+  document.getElementById('teeth').innerHTML = around(-10, -16);
+  document.getElementById('rays').innerHTML = around(-12, -15);
   // The characters of the battery status, each 24 x 32.
   const box = document.getElementById('glyphs');
   [...'0123456789%'].forEach((t, i) => box.innerHTML += `<span style="left:${i * 24}px">${t}</span>`);

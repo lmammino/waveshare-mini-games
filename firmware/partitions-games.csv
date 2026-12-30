@@ -1,8 +1,10 @@
 # Flash layout for all kids' games together, see tools/flash-games.sh.
 # The menu starts by default. It writes the number of a game to `otadata`, and
 # the boot loader starts that one; the order must be that of `games::Game::ALL`.
+# `settings` holds what the parents set in the menu.
 # Name,   Type, SubType, Offset,   Size
 otadata,  data, ota,     0x9000,   0x2000
+settings, data, undefined, 0xB000, 0x1000
 menu,     app,  factory, 0x10000,  0x80000
 sand,     app,  ota_0,   0x90000,  0x80000
 animals,  app,  ota_1,   0x110000, 0x660000

@@ -48,15 +48,16 @@ use display_driver::{
 use display_driver_co5300::{Co5300, spec::AM178Q368448LK_178};
 use display_driver_qspi::{QspiConfig, QspiDisplayBus};
 
-use amoled18_firmware::{audio, board, home, imu::ShakeSensor, qspi::EspHalQspiDevice, sensors};
+use amoled18_firmware::{
+    audio, board,
+    home::{self, Wish},
+    imu::ShakeSensor,
+    qspi::EspHalQspiDevice,
+    sensors,
+};
 use feed::{Accel, Art, BAND, BAND_BYTES, BANDS, Game, SOUND_SAMPLE_RATE, View, WIDTH};
 use ui::TouchEvent;
 
-const BRIGHTNESS: u8 = 190;
-/// Brightness once nobody has played for a while.
-const DIMMED: u8 = 40;
-/// Speaker volume, 0..=100. See [`audio::init_codec`].
-const VOLUME: u8 = 70;
 /// Time the display needs to be told which band comes next.
 const SEND_SETUP: Duration = Duration::from_micros(100);
 const FRAME: Duration = Duration::from_millis(33);
@@ -122,7 +123,9 @@ async fn main(spawner: Spawner) {
 
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     // Before the second core, the external RAM and the interrupts are in use.
-    home::menu_comes_next(peripherals.FLASH);
+    let mut flash = peripherals.FLASH;
+    home::menu_comes_next(flash.reborrow());
+    let settings = home::read_settings(flash);
 
     let sw_int = SoftwareInterruptControl::new(peripherals.SW_INTERRUPT);
     let timg0 = TimerGroup::new(peripherals.TIMG0);
@@ -164,11 +167,14 @@ async fn main(spawner: Spawner) {
     Timer::after_millis(20).await;
 
     // The amplifier stays off until the codec is quiet, to avoid a pop.
+    let mut speaker = Level::Low;
     let mut amplifier = Output::new(peripherals.GPIO46, Level::Low, OutputConfig::default());
-    match audio::init_codec(&mut i2c, &mut Delay::new(), VOLUME) {
-        Ok(()) => amplifier.set_high(),
+    match audio::init_codec(&mut i2c, &mut Delay::new(), settings.codec_volume()) {
+        Ok(()) if settings.codec_volume() == 0 => {}
+        Ok(()) => speaker = Level::High,
         Err(e) => warn!("ES8311 codec did not answer; no sound: {}", e),
     }
+    amplifier.set_level(speaker);
 
     // ── QSPI display ──────────────────────────────────────────────────────
     let (rx_buffer, rx_descriptors, _, _) = dma_buffers!(256, 0);
@@ -256,15 +262,28 @@ async fn main(spawner: Spawner) {
         let dt_ms = (start - last).as_millis().min(100) as u32;
         last = start;
 
-        if buttons.both_pressed(&mut i2c) {
+        if let Some(wish) = buttons.check(&mut i2c) {
             amplifier.set_low();
             let _ = display.set_brightness(0).await;
-            buttons.go_to_menu().await;
+            if wish == Wish::Menu {
+                buttons.go_to_menu().await;
+            }
+            buttons.rest(&mut i2c).await;
+            amplifier.set_level(speaker);
+            // The next frame lights up the screen.
+            brightness = 0;
+            last = Instant::now();
+            continue;
         }
 
-        let accel = imu.read(&mut i2c).await.map(|[x, y, z]| Accel { x, y, z });
+        let accel = imu.read(&mut i2c).await;
+        if let Some(accel) = accel {
+            buttons.moved(accel);
+        }
+        let accel = accel.map(|[x, y, z]| Accel { x, y, z });
         if let Some(TouchEvent::Down(p)) = touch.poll(&mut i2c) {
             debug!("tap at {}", (p.x, p.y));
+            buttons.touched();
             game.touch(p.x, p.y);
         }
         let update = game.update(dt_ms, accel);
@@ -306,7 +325,11 @@ async fn main(spawner: Spawner) {
             join(send, draw).await;
         }
         // Lights up only now, so the panel never shows power-on noise.
-        let wanted = if update.dim { DIMMED } else { BRIGHTNESS };
+        let wanted = if update.dim {
+            settings.dim_light()
+        } else {
+            settings.light()
+        };
         if brightness != wanted {
             display.set_brightness(wanted).await.unwrap();
             brightness = wanted;

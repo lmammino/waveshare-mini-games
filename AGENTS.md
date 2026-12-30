@@ -314,7 +314,7 @@ Players tap, tilt, and shake the board. They cannot read yet.
 - Animals: 25 animals with their sounds and names.
 - Music: 11 instruments to play by touch.
 - Feed: feed hungry animals. A voice says what they eat.
-- Menu (`games` crate): starts the games and shows the battery.
+- Menu (`games` crate): starts the games, shows the battery, and has the settings.
 
 The `ui` crate and the `launcher` program are a separate clock, tilt, and settings demo.
 
@@ -424,6 +424,8 @@ Do not edit these files by hand. Change the script and run it again.
 - The game order in `firmware/partitions-games.csv` must match `games::Game::ALL`.
 - The menu writes the number of the chosen game to the `otadata` partition.
   Each game must call `home::menu_comes_next` first, so that a restart opens the menu.
+- The menu stores the settings in the `settings` partition. Each game reads them at the start.
+  When you change their format, change `MAGIC` in `games/src/settings.rs`.
 - When you move a partition, flash each game that has a new start address.
 - `pack` has one reader and one writer. Change them together, then flash all affected games.
 

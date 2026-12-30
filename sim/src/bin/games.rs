@@ -1,6 +1,7 @@
 //! Desktop version of the menu (`firmware/src/bin/games.rs`).
 //!
 //! Click starts a game as its own window, B and C change the battery, Esc quits.
+//! Holding the gear opens the settings; they are printed when they change.
 //!
 //! `cargo run --bin games -- screenshots <dir>` renders PNG files without a window.
 
@@ -16,7 +17,7 @@ use embedded_graphics_simulator::{
     OutputSettingsBuilder, SimulatorDisplay, SimulatorEvent, Window,
     sdl2::{Keycode, MouseButton},
 };
-use games::{BAND, BAND_BYTES, BANDS, Game, HEIGHT, Menu, Power, WIDTH};
+use games::{Action, BAND, BAND_BYTES, BANDS, Game, HEIGHT, Menu, Power, Settings, Update, WIDTH};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -33,7 +34,7 @@ fn main() {
         battery: Some(80),
         charging: false,
     };
-    let mut menu = Menu::default();
+    let mut menu = Menu::new(Settings::default());
     window.update(&display);
     'run: loop {
         let mut start = None;
@@ -50,6 +51,7 @@ fn main() {
                 } => {
                     start = start.or(menu.touch(point.x, point.y));
                 }
+                SimulatorEvent::MouseButtonUp { .. } => menu.release(),
                 SimulatorEvent::KeyDown {
                     keycode: Keycode::C,
                     ..
@@ -67,11 +69,17 @@ fn main() {
             }
         }
         menu.set_power(power);
-        draw(&mut menu, &mut display);
+        let update = draw(&mut menu, &mut display);
+        if update.chime || update.save {
+            println!("{:?}", menu.settings());
+        }
         window.update(&display);
-        if let Some(game) = start {
+        if start == Some(Action::TurnOff) {
+            break;
+        }
+        if let Some(Action::Start(game)) = start {
             play(game);
-            menu = Menu::default();
+            menu = Menu::new(menu.settings());
         }
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -98,8 +106,9 @@ fn new_display() -> SimulatorDisplay<Rgb565> {
     SimulatorDisplay::new(Size::new(WIDTH as u32, HEIGHT as u32))
 }
 
-fn draw(menu: &mut Menu, display: &mut SimulatorDisplay<Rgb565>) {
-    let dirty = menu.update(20).dirty_bands;
+fn draw(menu: &mut Menu, display: &mut SimulatorDisplay<Rgb565>) -> Update {
+    let update = menu.update(20);
+    let dirty = update.dirty_bands;
     let mut buf = [0u8; BAND_BYTES];
     for band in (0..BANDS).filter(|b| dirty & (1 << b) != 0) {
         menu.render_band(band, &mut buf);
@@ -108,6 +117,7 @@ fn draw(menu: &mut Menu, display: &mut SimulatorDisplay<Rgb565>) {
             .draw(display)
             .unwrap();
     }
+    update
 }
 
 fn screenshots(dir: &str) {
@@ -118,7 +128,7 @@ fn screenshots(dir: &str) {
         let image = display.to_rgb_output_image(&OutputSettingsBuilder::new().build());
         image.save_png(format!("{dir}/games-{name}.png")).unwrap();
     };
-    let mut menu = Menu::default();
+    let mut menu = Menu::new(Settings::default());
     for (name, battery, charging) in [
         ("menu", Some(80), false),
         ("charging", Some(55), true),
@@ -130,6 +140,18 @@ fn screenshots(dir: &str) {
         menu.set_power(Power { battery, charging });
         save(&mut menu, name);
     }
+    menu.set_power(Power {
+        battery: Some(100),
+        charging: false,
+    });
+    menu.touch(186, 30);
+    menu.update(1_200);
+    save(&mut menu, "hold");
+    // Drawing takes the last 20 ms.
+    menu.update(780 - 20);
+    save(&mut menu, "settings");
+    menu.release();
+    menu.touch(30, 30);
     menu.touch(300, 350);
     save(&mut menu, "chosen");
 }

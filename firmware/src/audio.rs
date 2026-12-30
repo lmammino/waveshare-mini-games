@@ -107,9 +107,18 @@ pub fn init_codec<I: I2c>(
     set(0x1C, 0, 0x6A)?;
     set(0x37, 0, 0x08)?;
     // Volume, then clear the mute bits.
-    let level = (volume.min(100) as u32 * 256 / 100).saturating_sub(1) as u8;
-    set(0x32, 0, level)?;
+    set(0x32, 0, volume_level(volume))?;
     set(0x31, 0x9F, 0x00)
+}
+
+/// Change the volume after [`init_codec`].
+pub fn set_volume<I: I2c>(i2c: &mut I, volume: u8) -> Result<(), I::Error> {
+    i2c.write(ES8311_ADDR, &[0x32, volume_level(volume)])
+}
+
+/// In steps of half a decibel.
+fn volume_level(volume: u8) -> u8 {
+    (volume.min(100) as u32 * 256 / 100).saturating_sub(1) as u8
 }
 
 /// Play clips from `player` forever. Run this in its own task.
@@ -178,7 +187,7 @@ pub async fn run_live(
                     let mut mono = [0i16; LIVE_DMA_CHUNK / 4];
                     let n = (out.len() / 4).min(mono.len());
                     render(&mut mono[..n]);
-                    for (frame, s) in out.chunks_exact_mut(4).zip(&mono[..n]) {
+                    for (frame, s) in out.as_chunks_mut::<4>().0.iter_mut().zip(&mono[..n]) {
                         let [low, high] = s.to_le_bytes();
                         frame.copy_from_slice(&[low, high, low, high]);
                     }
@@ -202,7 +211,7 @@ pub async fn run_live(
 
 /// Fill `out` with stereo frames from the mono `clip`, padding with silence.
 fn fill(clip: &mut Option<impl Iterator<Item = i16>>, out: &mut [u8]) -> usize {
-    for frame in out.chunks_exact_mut(4) {
+    for frame in out.as_chunks_mut::<4>().0 {
         let sample = clip.as_mut().and_then(Iterator::next);
         if sample.is_none() {
             *clip = None;
