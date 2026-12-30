@@ -1,0 +1,16 @@
+[package]
+edition     = "2024"
+name        = "sprites"
+version     = "0.1.0"
+license     = "MIT OR Apache-2.0"
+description = "Pictures that can be drawn stretched and leaning, for the kids' games"
+publish     = false
+
+[features]
+# Packing pictures and sounds, for build scripts.
+write = ["dep:png", "pack/write"]
+
+[dependencies]
+libm = "0.2"
+pack = { path = "../pack" }
+png  = { version = "0.18", optional = true }

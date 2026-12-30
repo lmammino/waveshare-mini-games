@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- The picture behind the menu. tools/draw-menu.sh turns it into assets/menu.png and assets/glyphs.png.
+     The cards must be where src/lib.rs expects them. -->
+<meta charset="utf-8">
+<style>
+  * { margin: 0; box-sizing: border-box }
+  body { background: #000; width: 368px; height: 508px; position: relative; overflow: hidden;
+         font-family: "Arial Rounded MT Bold", "Nunito", sans-serif; color: #fff }
+  h1 { position: absolute; left: 24px; top: 14px; font-size: 27px; font-weight: normal; line-height: 32px }
+  .card { position: absolute; width: 167px; height: 184px; border-radius: 30px; overflow: hidden }
+  .card svg, .card canvas { position: absolute; inset: 0 }
+  .card b { position: absolute; left: 16px; top: 11px; font-size: 28px; font-weight: normal; line-height: 38px;
+            text-shadow: 0 2px 5px #0007 }
+  .card img { position: absolute; filter: drop-shadow(0 3px 3px #0004) }
+  #glyphs { position: absolute; left: 0; top: 448px; width: 368px; height: 60px; background: #000 }
+  #glyphs span { position: absolute; top: 0; width: 24px; height: 32px; line-height: 32px; font-size: 24px; text-align: center }
+</style>
+<h1>Let’s play!</h1>
+<div class="card" style="left:12px;top:58px;background:linear-gradient(#38285f,#d8688a)"><canvas id="sand" width="167" height="184"></canvas><b>Sand</b></div>
+<div class="card" style="left:189px;top:58px;background:linear-gradient(#63bdf2,#bfe8fb)">
+  <svg viewBox="0 0 167 184"><circle cx="142" cy="24" r="12" fill="#ffe26b"/><ellipse cx="84" cy="240" rx="170" ry="112" fill="#7ec85a"/></svg>
+  <b>Animals</b>
+  <img src="../../animals/assets/pictures/elephant.png" style="left:58px;top:56px;height:92px">
+  <img src="../../animals/assets/pictures/cow.png" style="left:8px;top:98px;height:74px">
+  <img src="../../animals/assets/pictures/duck.png" style="left:98px;top:122px;height:52px">
+</div>
+<div class="card" style="left:12px;top:252px;background:linear-gradient(120deg,#5b2fb8,#c0399f)">
+  <svg id="music" viewBox="0 0 167 184"></svg><b>Music</b></div>
+<div class="card" style="left:189px;top:252px;background:linear-gradient(#ffb340,#ff8a5c)">
+  <img src="../../feed/assets/pictures/monkey.png" style="left:26px;top:48px;height:116px">
+  <svg viewBox="0 0 167 184"><rect y="150" width="167" height="34" fill="#dea068"/><rect y="150" width="167" height="5" fill="#facd96"/></svg>
+  <b>Yum yum</b>
+  <img src="../../feed/assets/pictures/banana.png" style="left:8px;top:118px;height:54px">
+  <img src="../../feed/assets/pictures/strawberry.png" style="left:60px;top:124px;height:50px">
+  <img src="../../feed/assets/pictures/apple.png" style="left:108px;top:124px;height:50px">
+</div>
+<div id="glyphs"></div>
+<script>
+  // Layers of sand, grain by grain.
+  const c = document.getElementById('sand').getContext('2d'), g = 3;
+  let seed = 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const dunes = [[104, 13, 62, 1.2, 255, 215, 60], [126, 11, 50, 3.4, 255, 130, 30], [146, 9, 56, 5.6, 235, 60, 90], [165, 6, 44, 0.6, 50, 130, 255]];
+  for (let x = 0; x < 167; x += g) for (let y = 0; y < 184; y += g) {
+    const d = dunes.filter(([h, a, l, p]) => y > h - a * Math.sin(x / l * 2 + p)).pop();
+    const falling = !d && x > 118 && x < 134 && random() < .75 || !d && x > 109 && x < 143 && random() < .1;
+    const [r, gr, b] = d ? d.slice(4) : [255, 215, 60];
+    if (d || falling) { const s = .74 + .26 * random(); c.fillStyle = `rgb(${r * s},${gr * s},${b * s})`; c.fillRect(x, y, g, g) }
+  }
+  // A xylophone and notes.
+  const colors = ['#ff4d4d', '#ff9a3c', '#ffd93c', '#5ed46a', '#3cb4ff', '#7a7dff'];
+  let s = '<g transform="translate(-116 46) rotate(-5 210 73)"><path d="M118 48 L290 60 M118 98 L290 86" stroke="#f3d9a8" stroke-width="7" stroke-linecap="round"/>';
+  colors.forEach((k, i) => { const h = 88 - i * 9; s += `<rect x="${130 + i * 25}" y="${73 - h / 2}" width="21" height="${h}" rx="9" fill="${k}"/><rect x="${134 + i * 25}" y="${79 - h / 2}" width="6" height="${h - 12}" rx="3" fill="#fff" opacity=".3"/>` });
+  s += '</g>';
+  const note = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" fill="#fff"><ellipse cx="0" cy="0" rx="8" ry="6" transform="rotate(-20)"/><path d="M5 -2 V-32 Q8 -22 18 -19 Q20 -12 15 -5 Q16 -14 8 -17 V-2z"/></g>`;
+  s += note(108, 60, .9) + note(137, 48, .7);
+  document.getElementById('music').innerHTML = s;
+  // The characters of the battery status, each 24 x 32.
+  const box = document.getElementById('glyphs');
+  [...'0123456789%'].forEach((t, i) => box.innerHTML += `<span style="left:${i * 24}px">${t}</span>`);
+  box.innerHTML += '<svg style="position:absolute;left:264px;top:0" width="48" height="32" fill="#fff"><path d="M14 4 L5 18 H11 L9 28 L19 13 H13z"/><path d="M31 3h3v7h5V3h3v7h3v6q0 6-7 7v7h-3v-7q-7-1-7-7v-6h3z"/></svg>';
+</script>

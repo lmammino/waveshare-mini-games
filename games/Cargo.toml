@@ -1,0 +1,10 @@
+[package]
+edition     = "2024"
+name        = "games"
+version     = "0.1.0"
+license     = "MIT OR Apache-2.0"
+description = "Menu of the kids' games for the Waveshare ESP32-S3-Touch-AMOLED-1.8"
+publish     = false
+
+[build-dependencies]
+png = "0.18"

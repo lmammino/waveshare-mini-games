@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["ui", "firmware", "sim"]
+members = ["ui", "pack", "sprites", "sand", "animals", "music", "feed", "games", "firmware", "sim"]
 
 # Profiles apply to every member; the firmware needs size-optimised dev builds
 # or it is too slow and too large for the chip.
@@ -12,3 +12,25 @@ codegen-units = 1
 debug         = 2
 lto           = 'fat'
 opt-level     = 's'
+
+# Unpacking pictures is what a game spends its start on.
+[profile.release.package.pack]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+# The sand simulation is the one hot loop: build it for speed, not size.
+[profile.release.package.sand]
+opt-level = 3
+
+# Same for drawing the animals.
+[profile.release.package.sprites]
+opt-level = 3
+[profile.release.package.animals]
+opt-level = 3
+[profile.release.package.feed]
+opt-level = 3
+
+# Sound and drawing both have to keep up with the player.
+[profile.release.package.music]
+opt-level = 3

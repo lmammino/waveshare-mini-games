@@ -1,0 +1,19 @@
+[package]
+edition     = "2024"
+name        = "music"
+version     = "0.1.0"
+license     = "MIT OR Apache-2.0"
+description = "Musical instruments for toddlers, for the Waveshare ESP32-S3-Touch-AMOLED-1.8"
+publish     = false
+
+[dependencies]
+libm = "0.2"
+pack = { path = "../pack" }
+
+[build-dependencies]
+pack = { path = "../pack", features = ["write"] }
+png = "0.18"
+
+# For examples/draw-pictures.rs.
+[dev-dependencies]
+png = "0.18"

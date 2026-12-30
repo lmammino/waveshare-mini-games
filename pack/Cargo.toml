@@ -1,0 +1,14 @@
+[package]
+edition     = "2024"
+name        = "pack"
+version     = "0.1.0"
+license     = "MIT OR Apache-2.0"
+description = "Lossless packing of pictures and sounds, so that all games fit in flash together"
+publish     = false
+
+[features]
+# The packing half, for build scripts.
+write = ["miniz_oxide/with-alloc"]
+
+[dependencies]
+miniz_oxide = { version = "0.8", default-features = false }

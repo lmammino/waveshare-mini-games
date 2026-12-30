@@ -5,9 +5,17 @@ version     = "0.1.0"
 license     = "MIT OR Apache-2.0"
 description = "Desktop simulator (SDL2 window) for the AMOLED-1.8 UI"
 publish     = false
+default-run = "sim"
 
 [dependencies]
 ui                          = { path = "../ui" }
+sand                        = { path = "../sand" }
+animals                     = { path = "../animals" }
+music                       = { path = "../music" }
+feed                        = { path = "../feed" }
+games                       = { path = "../games" }
 chrono                      = "0.4"
 embedded-graphics           = "0.8.1"
 embedded-graphics-simulator = "0.8"
+# Live sound for the `music` binary; the same version as in the simulator.
+sdl2                        = "0.38"

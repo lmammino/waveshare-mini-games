@@ -1,0 +1,15 @@
+[package]
+edition     = "2024"
+name        = "feed"
+version     = "0.1.0"
+license     = "MIT OR Apache-2.0"
+description = "Feed the hungry animals, for toddlers, for the Waveshare ESP32-S3-Touch-AMOLED-1.8"
+publish     = false
+
+[dependencies]
+libm = "0.2"
+pack = { path = "../pack" }
+sprites = { path = "../sprites" }
+
+[build-dependencies]
+sprites = { path = "../sprites", features = ["write"] }
