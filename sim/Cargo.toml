@@ -1,0 +1,13 @@
+[package]
+edition     = "2024"
+name        = "sim"
+version     = "0.1.0"
+license     = "MIT OR Apache-2.0"
+description = "Desktop simulator (SDL2 window) for the AMOLED-1.8 UI"
+publish     = false
+
+[dependencies]
+ui                          = { path = "../ui" }
+chrono                      = "0.4"
+embedded-graphics           = "0.8.1"
+embedded-graphics-simulator = "0.8"

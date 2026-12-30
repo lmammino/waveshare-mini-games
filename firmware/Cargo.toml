@@ -1,0 +1,29 @@
+[package]
+edition      = "2024"
+name         = "amoled18-firmware"
+rust-version = "1.88"
+version      = "0.1.0"
+license      = "MIT OR Apache-2.0"
+description  = "esp-hal/Embassy firmware for the Waveshare ESP32-S3-Touch-AMOLED-1.8"
+publish      = false
+
+[lib]
+name = "amoled18_firmware"
+
+[dependencies]
+ui                     = { path = "../ui" }
+critical-section       = "1.2.0"
+defmt                  = "1.0.1"
+display-driver         = { git = "https://github.com/decaday/display-driver" }
+display-driver-co5300  = { git = "https://github.com/decaday/display-driver" }
+display-driver-qspi    = { git = "https://github.com/decaday/display-driver" }
+embassy-executor       = { version = "0.10.0", features = ["defmt"] }
+embassy-time           = { version = "0.5.0", features = ["defmt"] }
+embedded-graphics      = "0.8.1"
+embedded-hal           = "1.0"
+esp-backtrace          = { version = "0.19.0", features = ["esp32s3", "panic-handler", "defmt"] }
+esp-bootloader-esp-idf = { version = "0.5.0", features = ["defmt", "esp32s3"] }
+esp-hal                = { version = "~1.1.0", features = ["defmt", "esp32s3", "unstable"] }
+esp-println            = { version = "0.17.0", features = ["defmt-espflash", "esp32s3"] }
+esp-rtos               = { version = "0.3.0", features = ["defmt", "embassy", "esp32s3"] }
+static_cell            = "2.1.1"

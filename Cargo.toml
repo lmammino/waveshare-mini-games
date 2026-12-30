@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["ui", "firmware", "sim"]
+
+# Profiles apply to every member; the firmware needs size-optimised dev builds
+# or it is too slow and too large for the chip.
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1
+debug         = 2
+lto           = 'fat'
+opt-level     = 's'
