@@ -14,19 +14,33 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
-  rust-checks:
-    name: Rust Checks
+  # Everything that also runs on a PC.
+  desktop:
+    name: Games and desktop versions
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        action:
-          - command: build
-            args: --examples --release
-          - command: fmt
-            args: --all -- --check
-          - command: clippy
-            args: --examples --workspace -- -D warnings
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Enable caching
+        uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --exclude amoled18-firmware --all-targets --features pack/write -- -D warnings
+      - name: Tests
+        run: cargo test --release --workspace --exclude amoled18-firmware --features pack/write
+
+  # The programs for the board. Cargo must run in `firmware`, which selects the toolchain and the chip.
+  firmware:
+    name: Board programs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -38,5 +52,7 @@ jobs:
           ldproxy: false
       - name: Enable caching
         uses: Swatinem/rust-cache@v2
-      - name: Run command
-        run: cargo ${{ matrix.action.command }} ${{ matrix.action.args }}
+      - name: Clippy
+        run: cargo clippy --release --bins --examples -- -D warnings
+      - name: Build
+        run: cargo build --release --bins --examples
