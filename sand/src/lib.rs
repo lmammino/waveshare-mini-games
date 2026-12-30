@@ -124,7 +124,10 @@ impl Game {
         if core::mem::take(&mut self.redraw_all) {
             dirty_bands = ALL_BANDS;
         }
-        Update { dirty_bands, announce: self.announce.take() }
+        Update {
+            dirty_bands,
+            announce: self.announce.take(),
+        }
     }
 
     /// Render one band as big-endian RGB565, the byte order the panel expects.
@@ -152,7 +155,11 @@ mod tests {
         g
     }
 
-    const DOWN: Accel = Accel { x: 0.0, y: 1.0, z: 0.0 };
+    const DOWN: Accel = Accel {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    };
 
     fn shake(g: &mut Game) -> Option<usize> {
         let mut said = None;
@@ -210,7 +217,11 @@ mod tests {
         }
         let mut after = [0u8; BAND_BYTES];
         for f in 0..120 {
-            let a = Accel { x: if f < 60 { 0.7 } else { -0.7 }, y: 0.7, z: 0.0 };
+            let a = Accel {
+                x: if f < 60 { 0.7 } else { -0.7 },
+                y: 0.7,
+                z: 0.0,
+            };
             let u = g.update(DT, Some(a));
             for (b, buf) in before.iter_mut().enumerate() {
                 g.render_band(b, &mut after);

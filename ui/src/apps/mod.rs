@@ -1,6 +1,9 @@
 use embedded_graphics::{pixelcolor::Rgb565, prelude::*};
 
-use crate::{input::Gesture, shell::{Env, Screen}};
+use crate::{
+    input::Gesture,
+    shell::{Env, Screen},
+};
 
 pub mod clock;
 pub mod launcher;

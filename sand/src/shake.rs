@@ -25,7 +25,11 @@ impl ShakeDetector {
     pub const fn new() -> Self {
         Self {
             gravity: None,
-            last: Accel { x: 0.0, y: 0.0, z: 0.0 },
+            last: Accel {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             jolts: 0,
             gap_ms: 0,
             cooldown_ms: 0,
@@ -44,7 +48,11 @@ impl ShakeDetector {
         g.x += (a.x - g.x) * k;
         g.y += (a.y - g.y) * k;
         g.z += (a.z - g.z) * k;
-        let m = Accel { x: a.x - g.x, y: a.y - g.y, z: a.z - g.z };
+        let m = Accel {
+            x: a.x - g.x,
+            y: a.y - g.y,
+            z: a.z - g.z,
+        };
 
         if self.cooldown_ms > 0 {
             self.cooldown_ms = self.cooldown_ms.saturating_sub(dt_ms);
@@ -81,11 +89,17 @@ mod tests {
 
     fn run(ms: u32, f: impl Fn(f32) -> Accel) -> usize {
         let mut d = ShakeDetector::new();
-        (0..ms / DT).filter(|i| d.feed(DT, f((i * DT) as f32 / 1000.0))).count()
+        (0..ms / DT)
+            .filter(|i| d.feed(DT, f((i * DT) as f32 / 1000.0)))
+            .count()
     }
 
     fn wobble(hz: f32, amp: f32) -> impl Fn(f32) -> Accel {
-        move |t| Accel { x: amp * libm::sinf(t * hz * core::f32::consts::TAU), y: 0.0, z: 1.0 }
+        move |t| Accel {
+            x: amp * libm::sinf(t * hz * core::f32::consts::TAU),
+            y: 0.0,
+            z: 1.0,
+        }
     }
 
     #[test]
@@ -105,7 +119,11 @@ mod tests {
         // Rocking the device fully from side to side, once a second.
         let rock = |t: f32| {
             let a = libm::sinf(t * core::f32::consts::TAU) * 1.4;
-            Accel { x: libm::sinf(a), y: 0.0, z: libm::cosf(a) }
+            Accel {
+                x: libm::sinf(a),
+                y: 0.0,
+                z: libm::cosf(a),
+            }
         };
         assert_eq!(run(10_000, rock), 0);
     }
@@ -113,7 +131,13 @@ mod tests {
     #[test]
     fn a_single_knock_is_not_shaking() {
         let knock = |t: f32| Accel {
-            x: if (0.5..0.55).contains(&t) { 4.0 } else if (0.55..0.6).contains(&t) { -3.0 } else { 0.0 },
+            x: if (0.5..0.55).contains(&t) {
+                4.0
+            } else if (0.55..0.6).contains(&t) {
+                -3.0
+            } else {
+                0.0
+            },
             y: 0.0,
             z: 1.0,
         };

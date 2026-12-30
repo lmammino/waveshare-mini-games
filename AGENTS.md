@@ -373,9 +373,9 @@ Run `cargo test -p <crate>` without `--release` too when you change arithmetic. 
 ### Lint and Format
 
 ```sh
-cargo fmt -p <crate> -- --check
-cargo clippy --release -p <crate>
-cd firmware && cargo clippy --release --bins
+cargo fmt --all -- --check
+cargo clippy --workspace --exclude amoled18-firmware --all-targets --features pack/write -- -D warnings
+cd firmware && cargo clippy --release --bins --examples -- -D warnings
 ```
 
 ### Validation Matrix
@@ -430,9 +430,8 @@ Do not edit these files by hand. Change the script and run it again.
 ### Known Limitations
 
 - Flash is limited to 16 MB. Check the size of a game against its partition after each asset change.
-- `cargo fmt --all -- --check` fails on many existing files. Do not reformat them in other tasks.
-- Clippy reports existing style warnings. Do not add new ones.
-- The CI format and Clippy checks fail for these reasons.
+- The CI build and Clippy jobs fail. They compile the firmware for a PC, which is not possible.
+  Run the commands in "Lint and Format" instead. They must report nothing.
 - esp-hal ignores the requested chunk size of a circular DMA buffer.
   Keep the buffer sizes in `firmware/src/audio.rs`, or the speaker repeats old sound.
 - The touch controller reports one finger only.

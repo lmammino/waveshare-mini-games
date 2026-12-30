@@ -11,7 +11,9 @@ use profont::PROFONT_14_POINT;
 
 use crate::{
     STATUS_BAR_H, WIDTH,
-    apps::{App, AppAction, clock::ClockApp, launcher::Launcher, settings::SettingsApp, tilt::TiltApp},
+    apps::{
+        App, AppAction, clock::ClockApp, launcher::Launcher, settings::SettingsApp, tilt::TiltApp,
+    },
     input::{Gesture, GestureDetector, TouchEvent},
     theme, widgets,
 };
@@ -267,18 +269,60 @@ impl Shell {
         let _ = write!(time, "{:02}:{:02}", c.hour, c.minute);
 
         if self.screen == Screen::Launcher {
-            widgets::text(d, &time, Point::new(12, mid), &PROFONT_14_POINT, theme::TEXT, Alignment::Left)?;
+            widgets::text(
+                d,
+                &time,
+                Point::new(12, mid),
+                &PROFONT_14_POINT,
+                theme::TEXT,
+                Alignment::Left,
+            )?;
         } else {
-            widgets::text(d, "<", Point::new(12, mid), &PROFONT_14_POINT, theme::ACCENT, Alignment::Left)?;
-            widgets::text(d, self.screen.title(), Point::new(34, mid), &PROFONT_14_POINT, theme::TEXT, Alignment::Left)?;
-            widgets::text(d, &time, Point::new(WIDTH as i32 / 2 + 40, mid), &PROFONT_14_POINT, theme::MUTED, Alignment::Center)?;
+            widgets::text(
+                d,
+                "<",
+                Point::new(12, mid),
+                &PROFONT_14_POINT,
+                theme::ACCENT,
+                Alignment::Left,
+            )?;
+            widgets::text(
+                d,
+                self.screen.title(),
+                Point::new(34, mid),
+                &PROFONT_14_POINT,
+                theme::TEXT,
+                Alignment::Left,
+            )?;
+            widgets::text(
+                d,
+                &time,
+                Point::new(WIDTH as i32 / 2 + 40, mid),
+                &PROFONT_14_POINT,
+                theme::MUTED,
+                Alignment::Center,
+            )?;
         }
 
         if let Some(b) = self.env.battery {
             let mut pct: String<8> = String::new();
             let _ = write!(pct, "{}%", b.percent);
-            widgets::battery_icon(d, Point::new(WIDTH as i32 - 40, mid - 7), 30, 14, b.percent, b.charging)?;
-            widgets::text(d, &pct, Point::new(WIDTH as i32 - 48, mid), &PROFONT_14_POINT, theme::TEXT, Alignment::Right)?;
+            widgets::battery_icon(
+                d,
+                Point::new(WIDTH as i32 - 40, mid - 7),
+                30,
+                14,
+                b.percent,
+                b.charging,
+            )?;
+            widgets::text(
+                d,
+                &pct,
+                Point::new(WIDTH as i32 - 48, mid),
+                &PROFONT_14_POINT,
+                theme::TEXT,
+                Alignment::Right,
+            )?;
         }
         Ok(())
     }

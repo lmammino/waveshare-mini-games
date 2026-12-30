@@ -41,7 +41,8 @@ use embedded_graphics::{
 };
 
 use display_driver::{
-    Area, ColorFormat, DisplayDriver, FrameControl, eg::FrameBufferedDisplayDriver,
+    Area, ColorFormat, DisplayDriver, FrameControl,
+    eg::FrameBufferedDisplayDriver,
     panel::reset::{LCDResetOption, NoResetPin},
 };
 use display_driver_co5300::{Co5300, spec::AM178Q368448LK_178};
@@ -90,17 +91,26 @@ async fn main(_spawner: Spawner) {
     let imu_ok = sensors::init_imu(&mut i2c);
     info!("QMI8658 IMU: {}", if imu_ok { "ok" } else { "not found" });
     match sensors::read_rtc(&mut i2c) {
-        Some(c) => info!("RTC: {}-{:02}-{:02} {:02}:{:02}:{:02}", c.year, c.month, c.day, c.hour, c.minute, c.second),
+        Some(c) => info!(
+            "RTC: {}-{:02}-{:02} {:02}:{:02}:{:02}",
+            c.year, c.month, c.day, c.hour, c.minute, c.second
+        ),
         None => {
             // Seed an unset RTC with this build's local time; it then keeps running on the battery.
             let build: i64 = env!("BUILD_UNIX_TIME").parse().unwrap_or(0);
             let tz: i64 = env!("BUILD_TZ_OFFSET_SECS").parse().unwrap_or(0);
             let c = sensors::clock_from_unix(build + tz);
             let ok = sensors::set_rtc(&mut i2c, &c);
-            info!("RTC was not set; seeded with build time {}-{:02}-{:02} {:02}:{:02}:{:02} (ok={})", c.year, c.month, c.day, c.hour, c.minute, c.second, ok);
+            info!(
+                "RTC was not set; seeded with build time {}-{:02}-{:02} {:02}:{:02}:{:02} (ok={})",
+                c.year, c.month, c.day, c.hour, c.minute, c.second, ok
+            );
         }
     }
-    info!("Battery: {=?}", sensors::read_battery(&mut i2c).map(|b| (b.percent, b.charging)));
+    info!(
+        "Battery: {=?}",
+        sensors::read_battery(&mut i2c).map(|b| (b.percent, b.charging))
+    );
 
     // ── QSPI display ──────────────────────────────────────────────────────
     let (rx_buffer, rx_descriptors, _, _) = dma_buffers!(256, 0);
@@ -181,9 +191,18 @@ async fn main(_spawner: Spawner) {
             clock = sensors::read_rtc(&mut i2c);
             battery = sensors::read_battery(&mut i2c);
         }
-        let accel = if imu_ok && shell.wants_accel() { sensors::read_accel(&mut i2c) } else { None };
+        let accel = if imu_ok && shell.wants_accel() {
+            sensors::read_accel(&mut i2c)
+        } else {
+            None
+        };
 
-        shell.update(Env { uptime_ms: now, clock, battery, accel });
+        shell.update(Env {
+            uptime_ms: now,
+            clock,
+            battery,
+            accel,
+        });
 
         if shell.needs_redraw() {
             for y in (0..HEIGHT).step_by(BAND) {

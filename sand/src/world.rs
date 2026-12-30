@@ -119,7 +119,13 @@ impl World {
     /// a static and never has to fit on the stack.
     pub const fn new() -> Self {
         Self {
-            grains: [Grain { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, shown: (0, 0) }; GRAINS],
+            grains: [Grain {
+                x: 0.0,
+                y: 0.0,
+                vx: 0.0,
+                vy: 0.0,
+                shown: (0, 0),
+            }; GRAINS],
             u: [[0.0; NX + 1]; NY],
             v: [[0.0; NX]; NY + 1],
             u_old: [[0.0; NX + 1]; NY],
@@ -169,7 +175,10 @@ impl World {
                     let from = (cx - width / 2).max(0) as usize;
                     let to = (cx + width / 2 + 1).clamp(0, WIDTH as i32) as usize;
                     let line = y as usize * WIDTH;
-                    for p in out[(line + from) * 2..(line + to) * 2].chunks_exact_mut(2) {
+                    for p in out[(line + from) * 2..(line + to) * 2]
+                        .as_chunks_mut::<2>()
+                        .0
+                    {
                         p.copy_from_slice(&color);
                     }
                 }
@@ -193,7 +202,11 @@ impl World {
         } else {
             self.up = (-gx / pull, -gy / pull);
             // Boost gentle tilts (0.25 g pulls like 0.5 g), so the sand always feels lively.
-            let boost = if pull < 1.0 { 1.0 / libm::sqrtf(pull) } else { (MAX_PULL_G / pull).min(1.0) };
+            let boost = if pull < 1.0 {
+                1.0 / libm::sqrtf(pull)
+            } else {
+                (MAX_PULL_G / pull).min(1.0)
+            };
             (GRAVITY * boost, DRAG)
         };
         let ticks = if dt_ms > SPLIT_MS { 2 } else { 1 };
@@ -201,9 +214,9 @@ impl World {
         for _ in 0..ticks {
             self.move_grains(dt, gx * scale, gy * scale, 1.0 - drag * dt);
             self.separate();
-            self.to_grid();
+            self.grains_to_grid();
             self.solve_pressure(dt);
-            self.from_grid();
+            self.grid_to_grains();
         }
         self.show();
     }
@@ -246,7 +259,12 @@ impl World {
             g.vy += dy * push + (ry * 0.4 + up.1 * 0.8) * speed * near;
         }
         self.calm_ticks = 0;
-        self.boom = Some(Boom { x, y, radius: radius * 0.5, left_s: BOOM_S });
+        self.boom = Some(Boom {
+            x,
+            y,
+            radius: radius * 0.5,
+            left_s: BOOM_S,
+        });
     }
 
     fn move_grains(&mut self, dt: f32, ax: f32, ay: f32, keep: f32) {
@@ -284,7 +302,11 @@ impl World {
                             let q = d2 * PER_SPACING * PER_SPACING;
                             let f = 0.5 * (1.0 - q) / (1.0 + q);
                             // Exactly on top of each other: any direction will do.
-                            let (px, py) = if d2 < 1e-6 { (0.1 * SPACING, 0.05 * SPACING) } else { (dx * f, dy * f) };
+                            let (px, py) = if d2 < 1e-6 {
+                                (0.1 * SPACING, 0.05 * SPACING)
+                            } else {
+                                (dx * f, dy * f)
+                            };
                             x += px;
                             y += py;
                             o.x -= px;
@@ -303,7 +325,7 @@ impl World {
     }
 
     /// Average the grains' speeds onto the grid.
-    fn to_grid(&mut self) {
+    fn grains_to_grid(&mut self) {
         self.u = [[0.0; NX + 1]; NY];
         self.v = [[0.0; NX]; NY + 1];
         self.density = [[0.0; NX]; NY];
@@ -322,8 +344,16 @@ impl World {
             let (i, j, w) = corners(g.x - 0.5, g.y - 0.5, NX, NY);
             add(&mut self.density, i, j, w, 1.0);
         }
-        let speeds = self.u.as_flattened_mut().iter_mut().chain(self.v.as_flattened_mut());
-        let weights = self.u_old.as_flattened().iter().chain(self.v_old.as_flattened());
+        let speeds = self
+            .u
+            .as_flattened_mut()
+            .iter_mut()
+            .chain(self.v.as_flattened_mut());
+        let weights = self
+            .u_old
+            .as_flattened()
+            .iter()
+            .chain(self.v_old.as_flattened());
         for (speed, &weight) in speeds.zip(weights) {
             if weight > 0.0 {
                 *speed /= weight;
@@ -368,7 +398,10 @@ impl World {
                     let (left, right) = ((i > 0) as u8 as f32, (i < NX - 1) as u8 as f32);
                     let (top, bottom) = ((j > 0) as u8 as f32, (j < NY - 1) as u8 as f32);
                     const SHARE: [f32; 5] = [0.0, 1.0, 0.5, 1.0 / 3.0, 0.25];
-                    let open = (i > 0) as usize + (i < NX - 1) as usize + (j > 0) as usize + (j < NY - 1) as usize;
+                    let open = (i > 0) as usize
+                        + (i < NX - 1) as usize
+                        + (j > 0) as usize
+                        + (j < NY - 1) as usize;
                     let out = self.u[j][i + 1] - self.u[j][i] + self.v[j + 1][i] - self.v[j][i];
                     let p = (self.density[j][i] - out) * SHARE[open] * OVER_RELAXATION;
                     self.u[j][i] -= left * p;
@@ -381,10 +414,19 @@ impl World {
     }
 
     /// Hand the solved speeds back to the grains.
-    fn from_grid(&mut self) {
+    fn grid_to_grains(&mut self) {
         // Average of the squared speeds, which needs no square roots.
-        let energy = self.grains.iter().map(|g| g.vx * g.vx + g.vy * g.vy).sum::<f32>() / GRAINS as f32;
-        self.calm_ticks = if energy < SLEEP_SPEED * SLEEP_SPEED { self.calm_ticks + 1 } else { 0 };
+        let energy = self
+            .grains
+            .iter()
+            .map(|g| g.vx * g.vx + g.vy * g.vy)
+            .sum::<f32>()
+            / GRAINS as f32;
+        self.calm_ticks = if energy < SLEEP_SPEED * SLEEP_SPEED {
+            self.calm_ticks + 1
+        } else {
+            0
+        };
         let awake = (energy / (CALM_SPEED * CALM_SPEED)).min(1.0);
         let liveliness = REST_LIVELINESS + (LIVELINESS - REST_LIVELINESS) * awake;
         for g in &mut self.grains {
@@ -467,7 +509,13 @@ fn corners(x: f32, y: f32, w: usize, h: usize) -> (usize, usize, [f32; 4]) {
 }
 
 #[inline(always)]
-fn add<const W: usize, const H: usize>(grid: &mut [[f32; W]; H], i: usize, j: usize, w: [f32; 4], value: f32) {
+fn add<const W: usize, const H: usize>(
+    grid: &mut [[f32; W]; H],
+    i: usize,
+    j: usize,
+    w: [f32; 4],
+    value: f32,
+) {
     grid[j][i] += w[0] * value;
     grid[j][i + 1] += w[1] * value;
     grid[j + 1][i] += w[2] * value;
@@ -475,7 +523,12 @@ fn add<const W: usize, const H: usize>(grid: &mut [[f32; W]; H], i: usize, j: us
 }
 
 #[inline(always)]
-fn sample<const W: usize, const H: usize>(grid: &[[f32; W]; H], i: usize, j: usize, w: [f32; 4]) -> f32 {
+fn sample<const W: usize, const H: usize>(
+    grid: &[[f32; W]; H],
+    i: usize,
+    j: usize,
+    w: [f32; 4],
+) -> f32 {
     grid[j][i] * w[0] + grid[j][i + 1] * w[1] + grid[j + 1][i] * w[2] + grid[j + 1][i + 1] * w[3]
 }
 
@@ -497,8 +550,11 @@ mod tests {
 
     /// Average position along `(dx, dy)`, relative to the middle, as a fraction of the screen.
     fn side(w: &World, dx: f32, dy: f32) -> f32 {
-        let sum: f32 =
-            w.grains.iter().map(|g| (g.x / NX as f32 - 0.5) * dx + (g.y / NY as f32 - 0.5) * dy).sum();
+        let sum: f32 = w
+            .grains
+            .iter()
+            .map(|g| (g.x / NX as f32 - 0.5) * dx + (g.y / NY as f32 - 0.5) * dy)
+            .sum();
         sum / GRAINS as f32
     }
 
@@ -521,7 +577,13 @@ mod tests {
             let mut ys: std::vec::Vec<f32> = w
                 .grains
                 .iter()
-                .filter(|g| if left { g.x < NX as f32 / 4.0 } else { g.x > NX as f32 * 0.75 })
+                .filter(|g| {
+                    if left {
+                        g.x < NX as f32 / 4.0
+                    } else {
+                        g.x > NX as f32 * 0.75
+                    }
+                })
                 .map(|g| g.y)
                 .collect();
             ys.sort_by(f32::total_cmp);
@@ -534,7 +596,10 @@ mod tests {
     fn flipping_drops_the_sand_to_the_other_side_quickly() {
         for (gx, gy) in [(0.0, 1.0), (0.0, -1.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 0.3)] {
             let mut w = settled(gx, gy);
-            let (dx, dy) = (gx.signum() * (gx != 0.0) as u8 as f32, gy.signum() * (gy != 0.0) as u8 as f32);
+            let (dx, dy) = (
+                gx.signum() * (gx != 0.0) as u8 as f32,
+                gy.signum() * (gy != 0.0) as u8 as f32,
+            );
             assert!(side(&w, dx, dy) > 0.25, "{gx},{gy}: {}", side(&w, dx, dy));
             let mut ms = 0;
             while side(&w, dx, dy) > -0.25 {
@@ -583,7 +648,12 @@ mod tests {
         for _ in 0..40 {
             w.advance(DT, 0.0, 1.0);
         }
-        let moved = w.grains.iter().zip(&before).filter(|(g, b)| g.shown != **b).count();
+        let moved = w
+            .grains
+            .iter()
+            .zip(&before)
+            .filter(|(g, b)| g.shown != **b)
+            .count();
         std::println!("redrawn within a second of rest: {moved}");
         assert_eq!(moved, 0);
 
@@ -612,7 +682,10 @@ mod tests {
                 airborne = airborne.max(above(&w, 0.5));
             }
             std::println!("tap {tap}: {airborne} airborne");
-            assert!(airborne > GRAINS / if tap { 25 } else { 4 }, "tap {tap}: only {airborne} grains flew");
+            assert!(
+                airborne > GRAINS / if tap { 25 } else { 4 },
+                "tap {tap}: only {airborne} grains flew"
+            );
             check(&w);
         }
     }

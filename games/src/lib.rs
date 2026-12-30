@@ -26,7 +26,8 @@ const GLYPHS: usize = 13;
 const GLYPH: (usize, usize) = (24, 32);
 /// Distance between characters.
 const ADVANCE: i32 = 16;
-static GLYPH_PIXELS: &[u8; GLYPHS * GLYPH.0 * GLYPH.1] = include_bytes!(concat!(env!("OUT_DIR"), "/glyphs.alpha"));
+static GLYPH_PIXELS: &[u8; GLYPHS * GLYPH.0 * GLYPH.1] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/glyphs.alpha"));
 
 /// Two by two cards: the top left corner of the first one, their size, and the
 /// distance to the next, as in `tools/menu.html`.
@@ -84,7 +85,12 @@ pub struct Menu {
 
 impl Default for Menu {
     fn default() -> Self {
-        Self { power: None, chosen: None, idle_ms: 0, dirty_bands: ALL_BANDS }
+        Self {
+            power: None,
+            chosen: None,
+            idle_ms: 0,
+            dirty_bands: ALL_BANDS,
+        }
     }
 }
 
@@ -98,7 +104,8 @@ impl Menu {
         }
         // The gaps between the cards belong to the nearest one: small fingers are not precise.
         if y >= CARD_AT.1 - 5 {
-            let after = |v: i32, at: i32, size: i32, step: i32| usize::from(v >= at + (size + step) / 2);
+            let after =
+                |v: i32, at: i32, size: i32, step: i32| usize::from(v >= at + (size + step) / 2);
             let column = after(x, CARD_AT.0, CARD.0, CARD_STEP.0);
             let row = after(y, CARD_AT.1, CARD.1, CARD_STEP.1);
             self.chosen = Some(Game::ALL[row * 2 + column]);
@@ -118,7 +125,10 @@ impl Menu {
 
     pub fn update(&mut self, dt_ms: u32) -> Update {
         self.idle_ms = self.idle_ms.saturating_add(dt_ms);
-        Update { dirty_bands: core::mem::take(&mut self.dirty_bands), dim: self.idle_ms >= DIM_AFTER_MS }
+        Update {
+            dirty_bands: core::mem::take(&mut self.dirty_bands),
+            dim: self.idle_ms >= DIM_AFTER_MS,
+        }
     }
 
     /// Render one band as big-endian RGB565, the byte order the panel expects.
@@ -131,7 +141,10 @@ impl Menu {
         if let Some(game) = self.chosen {
             // Everything else goes dark.
             let (column, row) = (game as i32 % 2, game as i32 / 2);
-            let (left, upper) = (CARD_AT.0 + CARD_STEP.0 * column, CARD_AT.1 + CARD_STEP.1 * row);
+            let (left, upper) = (
+                CARD_AT.0 + CARD_STEP.0 * column,
+                CARD_AT.1 + CARD_STEP.1 * row,
+            );
             for (y, line) in (top..).zip(out.as_chunks_mut::<{ WIDTH * 2 }>().0) {
                 let beside = !(upper..upper + CARD.1).contains(&y);
                 for (x, px) in (0..).zip(line.as_chunks_mut::<2>().0) {
@@ -165,15 +178,40 @@ fn draw_power(power: Power, top: i32, out: &mut [u8; BAND_BYTES]) {
         _ => GREEN,
     };
     // The outline is a white shape with a smaller black one on top.
-    draw_box((right + 1, upper + 7, right + 5, lower - 7), 2.0, WHITE, top, out);
+    draw_box(
+        (right + 1, upper + 7, right + 5, lower - 7),
+        2.0,
+        WHITE,
+        top,
+        out,
+    );
     draw_box((left, upper, right, lower), 7.0, WHITE, top, out);
-    draw_box((left + 2, upper + 2, right - 2, lower - 2), 5.0, BLACK, top, out);
+    draw_box(
+        (left + 2, upper + 2, right - 2, lower - 2),
+        5.0,
+        BLACK,
+        top,
+        out,
+    );
     // Never quite empty, or there would be no colour to see.
     let full = right - left - 8;
     let width = (full * i32::from(percent) / 100).max(5);
-    draw_box((left + 4, upper + 4, left + 4 + width, lower - 4), 3.0, color, top, out);
+    draw_box(
+        (left + 4, upper + 4, left + 4 + width, lower - 4),
+        3.0,
+        color,
+        top,
+        out,
+    );
     if power.charging {
-        draw_glyph(BOLT, (left + right - GLYPH.0 as i32) / 2, (upper + lower - GLYPH.1 as i32) / 2, WHITE, top, out);
+        draw_glyph(
+            BOLT,
+            (left + right - GLYPH.0 as i32) / 2,
+            (upper + lower - GLYPH.1 as i32) / 2,
+            WHITE,
+            top,
+            out,
+        );
     }
 
     let mut x = left - 8 - GLYPH.0 as i32;
@@ -191,23 +229,44 @@ fn draw_power(power: Power, top: i32, out: &mut [u8; BAND_BYTES]) {
 }
 
 /// Fill the part of a rounded box (left, top, right, bottom) that is in the band starting at row `top`.
-fn draw_box((x0, y0, x1, y1): (i32, i32, i32, i32), radius: f32, color: Color, top: i32, out: &mut [u8; BAND_BYTES]) {
+fn draw_box(
+    (x0, y0, x1, y1): (i32, i32, i32, i32),
+    radius: f32,
+    color: Color,
+    top: i32,
+    out: &mut [u8; BAND_BYTES],
+) {
     for y in y0.max(top)..y1.min(top + BAND as i32) {
         for x in x0..x1 {
             // Distance to the box that is `radius` smaller on every side.
             let outside = |v: i32, from: i32, to: i32| {
                 let v = v as f32 + 0.5;
-                (from as f32 + radius - v).max(v - (to as f32 - radius)).max(0.0)
+                (from as f32 + radius - v)
+                    .max(v - (to as f32 - radius))
+                    .max(0.0)
             };
             let (dx, dy) = (outside(x, x0, x1), outside(y, y0, y1));
             // Close enough to `radius - distance` near the edge, without a square root.
             let inside = (radius * radius - dx * dx - dy * dy) / (2.0 * radius) + 0.5;
-            blend(out, x, y - top, color, (inside.clamp(0.0, 1.0) * 255.0) as u8);
+            blend(
+                out,
+                x,
+                y - top,
+                color,
+                (inside.clamp(0.0, 1.0) * 255.0) as u8,
+            );
         }
     }
 }
 
-fn draw_glyph(glyph: usize, left: i32, upper: i32, color: Color, top: i32, out: &mut [u8; BAND_BYTES]) {
+fn draw_glyph(
+    glyph: usize,
+    left: i32,
+    upper: i32,
+    color: Color,
+    top: i32,
+    out: &mut [u8; BAND_BYTES],
+) {
     for y in upper.max(top)..(upper + GLYPH.1 as i32).min(top + BAND as i32) {
         let row = (y - upper) as usize * GLYPHS * GLYPH.0 + glyph * GLYPH.0;
         for (x, &alpha) in (left..).zip(&GLYPH_PIXELS[row..][..GLYPH.0]) {
@@ -222,7 +281,11 @@ fn blend(out: &mut [u8; BAND_BYTES], x: i32, y: i32, color: Color, alpha: u8) {
     }
     let at = (y as usize * WIDTH + x as usize) * 2;
     let under = u32::from(u16::from_be_bytes([out[at], out[at + 1]]));
-    let under = [under >> 11 << 3, (under >> 5 & 0x3F) << 2, (under & 0x1F) << 3];
+    let under = [
+        under >> 11 << 3,
+        (under >> 5 & 0x3F) << 2,
+        (under & 0x1F) << 3,
+    ];
     let alpha = u32::from(alpha);
     let mix = |i: usize| (u32::from(color[i]) * alpha + under[i] * (255 - alpha)) / 255;
     let c = (mix(0) >> 3 << 11 | mix(1) >> 2 << 5 | mix(2) >> 3) as u16;

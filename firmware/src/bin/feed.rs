@@ -41,7 +41,10 @@ use esp_println as _;
 use esp_rtos::embassy::Executor;
 use static_cell::{ConstStaticCell, StaticCell};
 
-use display_driver::{Area, ColorFormat, DisplayDriver, FrameControl, panel::reset::{LCDResetOption, NoResetPin}};
+use display_driver::{
+    Area, ColorFormat, DisplayDriver, FrameControl,
+    panel::reset::{LCDResetOption, NoResetPin},
+};
 use display_driver_co5300::{Co5300, spec::AM178Q368448LK_178};
 use display_driver_qspi::{QspiConfig, QspiDisplayBus};
 
@@ -59,7 +62,8 @@ const SEND_SETUP: Duration = Duration::from_micros(100);
 const FRAME: Duration = Duration::from_millis(33);
 
 const _: () = assert!(SOUND_SAMPLE_RATE == audio::SAMPLE_RATE);
-const _: () = assert!(WIDTH == board::LCD_WIDTH as usize && feed::HEIGHT == board::LCD_HEIGHT as usize);
+const _: () =
+    assert!(WIDTH == board::LCD_WIDTH as usize && feed::HEIGHT == board::LCD_HEIGHT as usize);
 
 static PLAYER: audio::Player<feed::SoundSamples> = audio::Player::new();
 
@@ -91,15 +95,11 @@ async fn draw_task() {
 }
 
 /// Draw up to two bands at the same time, the second one on the other core.
-async fn draw(
-    view: &View,
-    bands: [Option<usize>; 2],
-    out: &mut [Option<&'static mut Pixels>; 2],
-) {
+async fn draw(view: &View, bands: [Option<usize>; 2], out: &mut [Option<&'static mut Pixels>; 2]) {
     let [here, there] = out;
     let shared = match (bands[1], there.take()) {
         (Some(band), Some(pixels)) => {
-            let view = view.clone();
+            let view = *view;
             JOBS.send(Job { view, band, pixels }).await;
             true
         }
@@ -149,7 +149,8 @@ async fn main(spawner: Spawner) {
     let mut buttons = home::Buttons::new(peripherals.GPIO0, &mut i2c);
 
     // ── Audio: I2S first, because the codec needs MCLK to start ───────────
-    let (_, _, ring, tx_descriptors) = dma_circular_buffers_chunk_size!(0, audio::DMA_BYTES, audio::DMA_CHUNK);
+    let (_, _, ring, tx_descriptors) =
+        dma_circular_buffers_chunk_size!(0, audio::DMA_BYTES, audio::DMA_CHUNK);
     let i2s_tx = I2s::new(peripherals.I2S0, peripherals.DMA_CH1, audio::i2s_config())
         .unwrap()
         .with_mclk(peripherals.GPIO16)
@@ -213,14 +214,21 @@ async fn main(spawner: Spawner) {
     // ── Pictures: unpack them into external RAM ──────────────────────────
     let psram = Psram::new(
         peripherals.PSRAM,
-        PsramConfig { mode: PsramMode::OctalSpi, ram_frequency: SpiRamFreq::Freq80m, ..Default::default() },
+        PsramConfig {
+            mode: PsramMode::OctalSpi,
+            ram_frequency: SpiRamFreq::Freq80m,
+            ..Default::default()
+        },
     );
     let (memory, size) = psram.raw_parts();
     let unpacking = Instant::now();
     // SAFETY: this is all of the external RAM, and nothing else uses it.
     let art = Art::unpacked(unsafe { core::slice::from_raw_parts_mut(memory, size) });
     let art = art.expect("the pictures need external RAM");
-    info!("unpacked the pictures in {} ms", unpacking.elapsed().as_millis());
+    info!(
+        "unpacked the pictures in {} ms",
+        unpacking.elapsed().as_millis()
+    );
 
     // ── Second core: draws half of the bands ──────────────────────────────
     static CORE1_STACK: StaticCell<Stack<8192>> = StaticCell::new();

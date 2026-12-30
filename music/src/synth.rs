@@ -223,9 +223,9 @@ impl Str {
         }
         let level = 0.24 / libm::sqrtf(sum / len as f32).max(1e-3);
         // The finger stops most of the old vibration.
-        for i in 0..len {
+        for (i, p) in pulse[..len].iter().enumerate() {
             let old = &mut self.line[(self.at + i) % len];
-            *old = *old * 0.25 + pulse[i] * level;
+            *old = *old * 0.25 + p * level;
         }
     }
 

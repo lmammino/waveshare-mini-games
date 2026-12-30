@@ -18,7 +18,10 @@ pub fn text<D: DrawTarget<Color = Rgb565>>(
     align: Alignment,
 ) -> Result<(), D::Error> {
     let cs = MonoTextStyle::new(font, color);
-    let ts = TextStyleBuilder::new().alignment(align).baseline(Baseline::Middle).build();
+    let ts = TextStyleBuilder::new()
+        .alignment(align)
+        .baseline(Baseline::Middle)
+        .build();
     Text::with_text_style(s, pos, cs, ts).draw(d).map(|_| ())
 }
 
@@ -47,29 +50,46 @@ const SEGMENTS: [u8; 10] = [
     0b1111111, 0b1101111,
 ];
 
-/// Draw one seven-segment digit in a `w`×`h` box with segment thickness `t`.
+/// Draw one seven-segment digit in a box of `size` with segment thickness `t`.
 /// Unlit segments are drawn in `off` so the digit reads like a real LED display.
 pub fn seven_seg_digit<D: DrawTarget<Color = Rgb565>>(
     d: &mut D,
     origin: Point,
-    w: u32,
-    h: u32,
+    size: Size,
     t: u32,
     digit: u8,
     on: Rgb565,
     off: Rgb565,
 ) -> Result<(), D::Error> {
     let mask = SEGMENTS[(digit % 10) as usize];
-    let half = (h - 3 * t) / 2;
-    let (x, y, w, t, half) = (origin.x, origin.y, w as i32, t as i32, half as i32);
+    let half = (size.height - 3 * t) / 2;
+    let (x, y, w, t, half) = (origin.x, origin.y, size.width as i32, t as i32, half as i32);
     let segs = [
-        Rectangle::new(Point::new(x + t, y), Size::new((w - 2 * t) as u32, t as u32)),
-        Rectangle::new(Point::new(x + w - t, y + t), Size::new(t as u32, half as u32)),
-        Rectangle::new(Point::new(x + w - t, y + 2 * t + half), Size::new(t as u32, half as u32)),
-        Rectangle::new(Point::new(x + t, y + 2 * t + 2 * half), Size::new((w - 2 * t) as u32, t as u32)),
-        Rectangle::new(Point::new(x, y + 2 * t + half), Size::new(t as u32, half as u32)),
+        Rectangle::new(
+            Point::new(x + t, y),
+            Size::new((w - 2 * t) as u32, t as u32),
+        ),
+        Rectangle::new(
+            Point::new(x + w - t, y + t),
+            Size::new(t as u32, half as u32),
+        ),
+        Rectangle::new(
+            Point::new(x + w - t, y + 2 * t + half),
+            Size::new(t as u32, half as u32),
+        ),
+        Rectangle::new(
+            Point::new(x + t, y + 2 * t + 2 * half),
+            Size::new((w - 2 * t) as u32, t as u32),
+        ),
+        Rectangle::new(
+            Point::new(x, y + 2 * t + half),
+            Size::new(t as u32, half as u32),
+        ),
         Rectangle::new(Point::new(x, y + t), Size::new(t as u32, half as u32)),
-        Rectangle::new(Point::new(x + t, y + t + half), Size::new((w - 2 * t) as u32, t as u32)),
+        Rectangle::new(
+            Point::new(x + t, y + t + half),
+            Size::new((w - 2 * t) as u32, t as u32),
+        ),
     ];
     for (i, seg) in segs.iter().enumerate() {
         let lit = mask & (1 << i) != 0;
@@ -88,8 +108,12 @@ pub fn colon<D: DrawTarget<Color = Rgb565>>(
 ) -> Result<(), D::Error> {
     let dot = Size::new(t, t);
     let style = PrimitiveStyle::with_fill(color);
-    Rectangle::new(origin + Point::new(0, (h / 3) as i32), dot).into_styled(style).draw(d)?;
-    Rectangle::new(origin + Point::new(0, (2 * h / 3) as i32), dot).into_styled(style).draw(d)
+    Rectangle::new(origin + Point::new(0, (h / 3) as i32), dot)
+        .into_styled(style)
+        .draw(d)?;
+    Rectangle::new(origin + Point::new(0, (2 * h / 3) as i32), dot)
+        .into_styled(style)
+        .draw(d)
 }
 
 /// Small horizontal battery glyph, `w`×`h`, filled according to `percent`.
@@ -102,10 +126,14 @@ pub fn battery_icon<D: DrawTarget<Color = Rgb565>>(
     charging: bool,
 ) -> Result<(), D::Error> {
     let body = Rectangle::new(origin, Size::new(w - 3, h));
-    body.into_styled(PrimitiveStyle::with_stroke(theme::TEXT, 1)).draw(d)?;
-    Rectangle::new(origin + Point::new((w - 3) as i32, (h / 4) as i32), Size::new(3, h / 2))
-        .into_styled(PrimitiveStyle::with_fill(theme::TEXT))
+    body.into_styled(PrimitiveStyle::with_stroke(theme::TEXT, 1))
         .draw(d)?;
+    Rectangle::new(
+        origin + Point::new((w - 3) as i32, (h / 4) as i32),
+        Size::new(3, h / 2),
+    )
+    .into_styled(PrimitiveStyle::with_fill(theme::TEXT))
+    .draw(d)?;
     let inner_w = (w - 7) * percent.min(100) as u32 / 100;
     let color = if charging {
         theme::GREEN

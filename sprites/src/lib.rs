@@ -41,7 +41,8 @@ impl Pixels {
         let (_, words, _) = unsafe { memory.align_to_mut::<u32>() };
         let words = words.get_mut(..pixels)?;
         // SAFETY: these are the same bytes, and any bit pattern is a valid u8.
-        let bytes = unsafe { core::slice::from_raw_parts_mut(words.as_mut_ptr().cast(), pixels * 4) };
+        let bytes =
+            unsafe { core::slice::from_raw_parts_mut(words.as_mut_ptr().cast(), pixels * 4) };
         pack::unpack(packed, bytes).then_some(Self(words))
     }
 }
@@ -63,7 +64,10 @@ const ONE: f32 = 65536.0;
 impl Sprite {
     /// Screen rows covered in this pose, as `top..bottom`; may lie off screen.
     pub fn rows(&self, p: &Pose) -> (i32, i32) {
-        (libm::floorf(p.y - self.height as f32 * p.sy) as i32, libm::ceilf(p.y) as i32 + 1)
+        (
+            libm::floorf(p.y - self.height as f32 * p.sy) as i32,
+            libm::ceilf(p.y) as i32 + 1,
+        )
     }
 
     /// Draw the part within pixel rows `top..top + BAND` into `out` (big-endian RGB565).
@@ -97,24 +101,37 @@ impl Sprite {
             let upper = &pixels[row * self.width..][..self.width];
             let lower = &pixels[(row + 1) * self.width..][..self.width];
             let line = (y as usize - top) * WIDTH;
-            for px in out[(line + x0 as usize) * 2..(line + x1 as usize) * 2].chunks_exact_mut(2) {
+            for px in out[(line + x0 as usize) * 2..(line + x1 as usize) * 2]
+                .as_chunks_mut::<2>()
+                .0
+            {
                 let (i, fx) = ((u >> 16) as usize, (u as u32 >> 8) & 0xFF);
                 u += step;
                 if i + 1 >= self.width {
                     break;
                 }
                 // Often nothing has to be mixed, because the sprite stands still in its own size.
-                let c = if fx | fy == 0 { upper[i] } else { mix4(upper[i], upper[i + 1], lower[i], lower[i + 1], fx, fy) };
+                let c = if fx | fy == 0 {
+                    upper[i]
+                } else {
+                    mix4(upper[i], upper[i + 1], lower[i], lower[i + 1], fx, fy)
+                };
                 match c >> 24 {
                     0 => {}
-                    255 => px.copy_from_slice(&rgb565(c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF).to_be_bytes()),
+                    255 => px.copy_from_slice(
+                        &rgb565(c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF).to_be_bytes(),
+                    ),
                     alpha => {
                         let under = u32::from(u16::from_be_bytes([px[0], px[1]]));
                         let keep = 255 - alpha;
-                        let r = (c & 0xFF) + ((under >> 11) * 527 + 23 >> 6) * keep / 255;
-                        let g = ((c >> 8) & 0xFF) + ((under >> 5 & 0x3F) * 259 + 33 >> 6) * keep / 255;
-                        let b = ((c >> 16) & 0xFF) + ((under & 0x1F) * 527 + 23 >> 6) * keep / 255;
-                        px.copy_from_slice(&rgb565(r.min(255), g.min(255), b.min(255)).to_be_bytes());
+                        let r = (c & 0xFF) + (((under >> 11) * 527 + 23) >> 6) * keep / 255;
+                        let g = ((c >> 8) & 0xFF)
+                            + (((under >> 5 & 0x3F) * 259 + 33) >> 6) * keep / 255;
+                        let b =
+                            ((c >> 16) & 0xFF) + (((under & 0x1F) * 527 + 23) >> 6) * keep / 255;
+                        px.copy_from_slice(
+                            &rgb565(r.min(255), g.min(255), b.min(255)).to_be_bytes(),
+                        );
                     }
                 }
             }
@@ -133,7 +150,8 @@ fn mix4(a: u32, b: u32, c: u32, d: u32, fx: u32, fy: u32) -> u32 {
     let (wb, wc) = (fx - wd, fy - wd);
     let wa = 256 - wb - wc - wd;
     let low = ((a & M) * wa + (b & M) * wb + (c & M) * wc + (d & M) * wd) >> 8;
-    let high = ((a >> 8) & M) * wa + ((b >> 8) & M) * wb + ((c >> 8) & M) * wc + ((d >> 8) & M) * wd;
+    let high =
+        ((a >> 8) & M) * wa + ((b >> 8) & M) * wb + ((c >> 8) & M) * wc + ((d >> 8) & M) * wd;
     (low & M) | (high & !M)
 }
 

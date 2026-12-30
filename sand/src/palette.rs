@@ -33,7 +33,12 @@ pub static COLORS: [SandColor; 8] = [
 ];
 
 const fn shades(r: u32, g: u32, b: u32) -> [u16; 4] {
-    [rgb565(r, g, b, 100), rgb565(r, g, b, 90), rgb565(r, g, b, 80), rgb565(r, g, b, 68)]
+    [
+        rgb565(r, g, b, 100),
+        rgb565(r, g, b, 90),
+        rgb565(r, g, b, 80),
+        rgb565(r, g, b, 68),
+    ]
 }
 
 const fn rgb565(r: u32, g: u32, b: u32, percent: u32) -> u16 {
@@ -62,15 +67,35 @@ mod tests {
     fn voices_are_short_audible_16k_mono() {
         for c in &COLORS {
             let w = c.voice;
-            assert_eq!((&w[..4], &w[8..16]), (&b"RIFF"[..], &b"WAVEfmt "[..]), "{}", c.name);
-            assert_eq!(u16::from_le_bytes([w[22], w[23]]), 1, "{}: channels", c.name);
-            assert_eq!(u32::from_le_bytes([w[24], w[25], w[26], w[27]]), VOICE_SAMPLE_RATE, "{}", c.name);
+            assert_eq!(
+                (&w[..4], &w[8..16]),
+                (&b"RIFF"[..], &b"WAVEfmt "[..]),
+                "{}",
+                c.name
+            );
+            assert_eq!(
+                u16::from_le_bytes([w[22], w[23]]),
+                1,
+                "{}: channels",
+                c.name
+            );
+            assert_eq!(
+                u32::from_le_bytes([w[24], w[25], w[26], w[27]]),
+                VOICE_SAMPLE_RATE,
+                "{}",
+                c.name
+            );
             assert_eq!(u16::from_le_bytes([w[34], w[35]]), 16, "{}: bits", c.name);
 
             let pcm = wav_pcm(w);
             let ms = pcm.len() as u32 / 2 * 1000 / VOICE_SAMPLE_RATE;
             assert!((200..1500).contains(&ms), "{} lasts {ms} ms", c.name);
-            let peak = pcm.chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs()).max();
+            let peak = pcm
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs())
+                .max();
             assert!(peak > Some(20_000), "{} is too quiet: {peak:?}", c.name);
         }
     }

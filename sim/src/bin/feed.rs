@@ -9,9 +9,6 @@
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use feed::{
-    ANIMALS, Accel, Art, BAND, BAND_BYTES, BANDS, Game, HEIGHT, SOUND_SAMPLE_RATE, Sound, Update, WIDTH,
-};
 use embedded_graphics::{
     image::{Image, ImageRaw},
     pixelcolor::{Rgb565, raw::BigEndian},
@@ -21,6 +18,10 @@ use embedded_graphics_simulator::{
     OutputSettingsBuilder, SimulatorDisplay, SimulatorEvent, Window,
     sdl2::{Keycode, MouseButton},
 };
+use feed::{
+    ANIMALS, Accel, Art, BAND, BAND_BYTES, BANDS, Game, HEIGHT, SOUND_SAMPLE_RATE, Sound, Update,
+    WIDTH,
+};
 
 const FRAME_MS: u32 = 33;
 
@@ -29,7 +30,10 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("screenshots") {
         return screenshots(args.get(2).map(String::as_str).unwrap_or("screenshots"));
     }
-    let scale = std::env::var("SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let scale = std::env::var("SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1);
     let mut display = new_display();
     let mut window = Window::new("Feed", &OutputSettingsBuilder::new().scale(scale).build());
     let mut game = Game::new(std::process::id(), art());
@@ -42,19 +46,36 @@ fn main() {
         for ev in window.events() {
             match ev {
                 SimulatorEvent::Quit => break 'run,
-                SimulatorEvent::MouseButtonDown { mouse_btn: MouseButton::Left, point } => game.touch(point.x, point.y),
-                SimulatorEvent::KeyDown { keycode, repeat: false, .. } => match keycode {
+                SimulatorEvent::MouseButtonDown {
+                    mouse_btn: MouseButton::Left,
+                    point,
+                } => game.touch(point.x, point.y),
+                SimulatorEvent::KeyDown {
+                    keycode,
+                    repeat: false,
+                    ..
+                } => match keycode {
                     Keycode::Escape => break 'run,
                     Keycode::Left => tilt = -0.8,
                     Keycode::Right => tilt = 0.8,
                     Keycode::S | Keycode::Space => game.next(),
                     _ => {}
                 },
-                SimulatorEvent::KeyUp { keycode: Keycode::Left | Keycode::Right, .. } => tilt = 0.0,
+                SimulatorEvent::KeyUp {
+                    keycode: Keycode::Left | Keycode::Right,
+                    ..
+                } => tilt = 0.0,
                 _ => {}
             }
         }
-        let update = game.update(FRAME_MS, Some(Accel { x: tilt, y: 0.6, z: 0.0 }));
+        let update = game.update(
+            FRAME_MS,
+            Some(Accel {
+                x: tilt,
+                y: 0.6,
+                z: 0.0,
+            }),
+        );
         if let Some(sound) = update.play {
             play(&mut playing, sound);
         }
@@ -72,7 +93,11 @@ fn play(playing: &mut Option<Child>, sound: Sound) {
     }
     let path = std::env::temp_dir().join("feed-sound.wav");
     std::fs::write(&path, wav(sound)).unwrap();
-    let player = if cfg!(target_os = "macos") { "afplay" } else { "aplay" };
+    let player = if cfg!(target_os = "macos") {
+        "afplay"
+    } else {
+        "aplay"
+    };
     match Command::new(player).arg(path).spawn() {
         Ok(child) => *playing = Some(child),
         Err(e) => eprintln!("cannot run {player}: {e}"),
@@ -107,7 +132,9 @@ fn draw(game: &Game, update: Update, display: &mut SimulatorDisplay<Rgb565>) {
     for band in (0..BANDS).filter(|b| update.dirty_bands & (1 << b) != 0) {
         game.view().render_band(band, &mut buf);
         let raw = ImageRaw::<Rgb565, BigEndian>::new(&buf, WIDTH as u32);
-        Image::new(&raw, Point::new(0, (band * BAND) as i32)).draw(display).unwrap();
+        Image::new(&raw, Point::new(0, (band * BAND) as i32))
+            .draw(display)
+            .unwrap();
     }
 }
 
@@ -126,7 +153,9 @@ fn screenshots(dir: &str) {
             return;
         }
         let image = display.to_rgb_output_image(&settings);
-        image.save_png(format!("{dir}/feed-{}-{name}.png", game.animal().name)).unwrap();
+        image
+            .save_png(format!("{dir}/feed-{}-{name}.png", game.animal().name))
+            .unwrap();
     };
     for _ in 0..ANIMALS.len() {
         run(&mut game, 900, "waiting");

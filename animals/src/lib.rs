@@ -13,11 +13,11 @@ mod zoo;
 
 use core::f32::consts::TAU;
 
+pub use art::Art;
+pub use pack::Clip;
 use shake::ShakeDetector;
 use sprites::{Pose, rgb565};
 use zoo::Home;
-pub use pack::Clip;
-pub use art::Art;
 pub use zoo::{ANIMALS, Animal, SOUND_SAMPLE_RATE};
 
 /// Screen size in pixels.
@@ -62,12 +62,24 @@ impl Wave {
 }
 
 const fn wave(y: f32, height: f32, length: usize, speed: f32, percent: u32) -> Wave {
-    Wave { y, height, length, speed, percent }
+    Wave {
+        y,
+        height,
+        length,
+        speed,
+        percent,
+    }
 }
 
 /// Behind and in front of the animal, back to front.
-const FAR_WAVES: [Wave; 2] = [wave(337.0, 6.0, 74, 16.0, 78), wave(357.0, 7.0, 98, -22.0, 89)];
-const NEAR_WAVES: [Wave; 2] = [wave(379.0, 8.0, 124, 30.0, 100), wave(403.0, 7.0, 150, -38.0, 110)];
+const FAR_WAVES: [Wave; 2] = [
+    wave(337.0, 6.0, 74, 16.0, 78),
+    wave(357.0, 7.0, 98, -22.0, 89),
+];
+const NEAR_WAVES: [Wave; 2] = [
+    wave(379.0, 8.0, 124, 30.0, 100),
+    wave(403.0, 7.0, 150, -38.0, 110),
+];
 const LONGEST_WAVE: usize = 150;
 const FOAM: i32 = 4;
 /// Rows between which waves move.
@@ -201,8 +213,16 @@ impl Game {
 
         let before = self.dirty_rows();
         (self.pose, self.lift) = self.animate();
-        let dirty_bands = if core::mem::take(&mut self.redraw_all) { ALL_BANDS } else { before | self.dirty_rows() };
-        Update { dirty_bands, play: self.play.take(), dim: self.idle_ms >= DIM_AFTER_MS }
+        let dirty_bands = if core::mem::take(&mut self.redraw_all) {
+            ALL_BANDS
+        } else {
+            before | self.dirty_rows()
+        };
+        Update {
+            dirty_bands,
+            play: self.play.take(),
+            dim: self.idle_ms >= DIM_AFTER_MS,
+        }
     }
 
     /// Render one band as big-endian RGB565, the byte order the panel expects.
@@ -215,7 +235,12 @@ impl Game {
         };
         let (sky, ground, shade) = (color(a.sky, 100), color(a.ground, 100), color(a.ground, 78));
         if self.at_sea() {
-            for line in out.chunks_exact_mut(WIDTH * 2).take(rows_above(FAR_WAVES[0].calm(), top)) {
+            for line in out
+                .as_chunks_mut::<{ WIDTH * 2 }>()
+                .0
+                .iter_mut()
+                .take(rows_above(FAR_WAVES[0].calm(), top))
+            {
                 fill(line, WIDTH as f32, sky);
             }
             self.draw_waves(&FAR_WAVES, top, out);
@@ -225,17 +250,30 @@ impl Game {
         }
         // The shadow shrinks as the animal jumps.
         let shadow = a.sprite.width as f32 * self.pose.sx * 0.42 * (1.0 - self.lift / 160.0);
-        for (i, line) in out.chunks_exact_mut(WIDTH * 2).enumerate() {
+        for (i, line) in out
+            .as_chunks_mut::<{ WIDTH * 2 }>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let y = (top + i) as f32;
             fill(line, WIDTH as f32, sky);
-            fill(line, half_width(y, HILL_TOP + HILL_RY, HILL_RX, HILL_RY), ground);
+            fill(
+                line,
+                half_width(y, HILL_TOP + HILL_RY, HILL_RX, HILL_RY),
+                ground,
+            );
             fill(line, half_width(y, self.feet() - 3.0, shadow, 13.0), shade);
         }
         a.sprite.draw(self.art.0, &self.pose, top, out);
     }
 
     fn feet(&self) -> f32 {
-        if self.animal().below_feet > 0.0 { FEET_BEHIND_TAIL } else { FEET }
+        if self.animal().below_feet > 0.0 {
+            FEET_BEHIND_TAIL
+        } else {
+            FEET
+        }
     }
 
     fn at_sea(&self) -> bool {
@@ -266,17 +304,26 @@ impl Game {
             }
             let length = w.length as i64;
             let moved = (self.here_ms as i64 * w.speed as i64 / 1000).rem_euclid(length) as usize;
-            for (i, line) in out.chunks_exact_mut(WIDTH * 2).take(rows_above(hidden, top)).enumerate() {
+            for (i, line) in out
+                .as_chunks_mut::<{ WIDTH * 2 }>()
+                .0
+                .iter_mut()
+                .take(rows_above(hidden, top))
+                .enumerate()
+            {
                 let y = (top + i) as i32;
                 if y >= calm {
                     fill(line, WIDTH as f32, water);
                 } else if y >= highest {
                     // The first piece is the rest of a wavelength, the others whole ones.
                     let (first, others) = line.split_at_mut((w.length - moved) * 2);
-                    let pieces = core::iter::once((first, &surface[moved..w.length]))
-                        .chain(others.chunks_mut(w.length * 2).map(|piece| (piece, &surface[..w.length])));
+                    let pieces = core::iter::once((first, &surface[moved..w.length])).chain(
+                        others
+                            .chunks_mut(w.length * 2)
+                            .map(|piece| (piece, &surface[..w.length])),
+                    );
                     for (piece, surface) in pieces {
-                        for (px, &s) in piece.chunks_exact_mut(2).zip(surface) {
+                        for (px, &s) in piece.as_chunks_mut::<2>().0.iter_mut().zip(surface) {
                             if y >= s {
                                 px.copy_from_slice(if y < s + FOAM { &foam } else { &water });
                             }
@@ -364,7 +411,11 @@ impl Game {
     fn dirty_rows(&self) -> u32 {
         let (top, bottom) = self.animal().sprite.rows(&self.pose);
         let bottom = bottom.clamp(FEET as i32 + 14, HEIGHT as i32 - 1) as usize;
-        let (highest, lowest) = if self.at_sea() { (SEA_TOP, SEA_CALM) } else { (HEIGHT - 1, bottom) };
+        let (highest, lowest) = if self.at_sea() {
+            (SEA_TOP, SEA_CALM)
+        } else {
+            (HEIGHT - 1, bottom)
+        };
         let first = top.clamp(0, highest as i32) as usize / BAND;
         let last = lowest / BAND;
         (first..=last).fold(0, |bands, b| bands | 1 << b)
@@ -387,7 +438,11 @@ fn rows_above(y: i32, top: usize) -> usize {
 /// Half the width of an ellipse around `(MIDDLE, cy)` at row `y`; 0 outside.
 fn half_width(y: f32, cy: f32, rx: f32, ry: f32) -> f32 {
     let d = (y - cy) / ry;
-    if d.abs() >= 1.0 { 0.0 } else { rx * libm::sqrtf(1.0 - d * d) }
+    if d.abs() >= 1.0 {
+        0.0
+    } else {
+        rx * libm::sqrtf(1.0 - d * d)
+    }
 }
 
 /// Fill the pixels within `half` of the middle of a row.
@@ -413,10 +468,16 @@ mod tests {
     use super::*;
 
     const DT: u32 = 30;
-    const STILL: Option<Accel> = Some(Accel { x: 0.0, y: 1.0, z: 0.0 });
+    const STILL: Option<Accel> = Some(Accel {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    });
 
     fn run(g: &mut Game, ms: u32) -> std::vec::Vec<Clip> {
-        (0..ms / DT).filter_map(|_| g.update(DT, STILL).play).collect()
+        (0..ms / DT)
+            .filter_map(|_| g.update(DT, STILL).play)
+            .collect()
     }
 
     fn new_game(seed: u32) -> Game {
@@ -470,7 +531,10 @@ mod tests {
         run(&mut g, 300);
         g.tap();
         let said = run(&mut g, DT);
-        assert!(said.len() == 1 && said[0] == g.animal().sound, "cuts the introduction short");
+        assert!(
+            said.len() == 1 && said[0] == g.animal().sound,
+            "cuts the introduction short"
+        );
         g.tap();
         assert_eq!(run(&mut g, DT).len(), 0);
         run(&mut g, 6000);
@@ -502,24 +566,34 @@ mod tests {
     #[test]
     fn a_band_not_marked_dirty_renders_the_same() {
         for first in 0..ANIMALS.len() {
-        let mut g = new_game(3);
-        g.animal = first;
-        let mut before = std::vec![[0u8; BAND_BYTES]; BANDS];
-        let mut after = [0u8; BAND_BYTES];
-        for f in 0..130 {
-            match f {
-                40 | 45 | 110 => g.tap(),
-                80 => g.next(),
-                _ => {}
+            let mut g = new_game(3);
+            g.animal = first;
+            let mut before = std::vec![[0u8; BAND_BYTES]; BANDS];
+            let mut after = [0u8; BAND_BYTES];
+            for f in 0..130 {
+                match f {
+                    40 | 45 | 110 => g.tap(),
+                    80 => g.next(),
+                    _ => {}
+                }
+                let x = if (f / 30) % 2 == 0 { 1.0 } else { -1.0 };
+                let u = g.update(
+                    DT,
+                    Some(Accel {
+                        x: x * 0.3,
+                        y: 0.9,
+                        z: 0.0,
+                    }),
+                );
+                for (b, buf) in before.iter_mut().enumerate() {
+                    g.render_band(b, &mut after);
+                    assert!(
+                        u.dirty_bands & (1 << b) != 0 || *buf == after,
+                        "frame {f}: band {b}"
+                    );
+                    *buf = after;
+                }
             }
-            let x = if (f / 30) % 2 == 0 { 1.0 } else { -1.0 };
-            let u = g.update(DT, Some(Accel { x: x * 0.3, y: 0.9, z: 0.0 }));
-            for (b, buf) in before.iter_mut().enumerate() {
-                g.render_band(b, &mut after);
-                assert!(u.dirty_bands & (1 << b) != 0 || *buf == after, "frame {f}: band {b}");
-                *buf = after;
-            }
-        }
         }
     }
 }

@@ -30,7 +30,12 @@ pub struct Food {
 
 macro_rules! clip {
     ($file:expr) => {
-        Clip::new(include_bytes!(concat!(env!("OUT_DIR"), "/", $file, ".clip")))
+        Clip::new(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/",
+            $file,
+            ".clip"
+        )))
     };
 }
 
@@ -41,7 +46,10 @@ macro_rules! animal {
             face: &art::$face,
             mouth: $mouth,
             wall: $wall,
-            hungry: [clip!(concat!("voices/", $name, ".1")), clip!(concat!("voices/", $name, ".2"))],
+            hungry: [
+                clip!(concat!("voices/", $name, ".1")),
+                clip!(concat!("voices/", $name, ".2")),
+            ],
         }
     };
 }
@@ -53,7 +61,10 @@ macro_rules! food {
             picture: &art::$picture,
             crumbs: $crumbs,
             bites: clip!(concat!("sounds/", $bites)),
-            yum: [clip!(concat!("voices/", $name, ".1")), clip!(concat!("voices/", $name, ".2"))],
+            yum: [
+                clip!(concat!("voices/", $name, ".1")),
+                clip!(concat!("voices/", $name, ".2")),
+            ],
         }
     };
 }
@@ -87,8 +98,16 @@ pub static FOODS: [Food; 12] = [
 ];
 
 /// Said when everything is eaten, and when the animal is touched.
-pub(crate) static THANKS: [Clip; 3] = [clip!("voices/thanks.1"), clip!("voices/thanks.2"), clip!("voices/thanks.3")];
-pub(crate) static MORE: [Clip; 3] = [clip!("voices/more.1"), clip!("voices/more.2"), clip!("voices/more.3")];
+pub(crate) static THANKS: [Clip; 3] = [
+    clip!("voices/thanks.1"),
+    clip!("voices/thanks.2"),
+    clip!("voices/thanks.3"),
+];
+pub(crate) static MORE: [Clip; 3] = [
+    clip!("voices/more.1"),
+    clip!("voices/more.2"),
+    clip!("voices/more.3"),
+];
 
 /// Length of a clip in milliseconds.
 pub(crate) fn clip_ms(clip: Clip) -> u32 {

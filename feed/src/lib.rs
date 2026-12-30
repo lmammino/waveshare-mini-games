@@ -16,8 +16,8 @@ mod shake;
 use core::f32::consts::{PI, TAU};
 
 pub use art::Art;
-use menu::{MORE, THANKS, clip_ms};
 pub use menu::{ANIMALS, Animal, FOODS, Food, SOUND_SAMPLE_RATE};
+use menu::{MORE, THANKS, clip_ms};
 use pack::{Clip, Samples};
 use shake::ShakeDetector;
 use sprites::{Pose, Sprite, rgb565};
@@ -75,7 +75,10 @@ pub struct Sound(pub Clip, pub Option<Clip>);
 
 impl Sound {
     pub fn samples(self) -> SoundSamples {
-        SoundSamples { now: self.0.samples(), then: self.1 }
+        SoundSamples {
+            now: self.0.samples(),
+            then: self.1,
+        }
     }
 
     fn ms(self) -> u32 {
@@ -202,7 +205,8 @@ impl Game {
 
     /// The foods that have not been eaten, from left to right.
     pub fn foods(&self) -> [Option<&'static Food>; 3] {
-        self.food.map(|(f, place)| (place != Place::Eaten).then_some(&FOODS[f]))
+        self.food
+            .map(|(f, place)| (place != Place::Eaten).then_some(&FOODS[f]))
     }
 
     /// The screen was touched. The next [`Game::update`] reports what to do.
@@ -213,7 +217,9 @@ impl Game {
         }
         // The nearest food: small fingers are not precise.
         let distance = |i: usize| (PLATES[i] - x as f32).abs() as i32;
-        let nearest = (0..3).filter(|&i| self.food[i].1 == Place::Plate).min_by_key(|&i| distance(i));
+        let nearest = (0..3)
+            .filter(|&i| self.food[i].1 == Place::Plate)
+            .min_by_key(|&i| distance(i));
         if let Some(i) = nearest.filter(|_| y >= FOOD_TOP) {
             self.food[i].1 = Place::Waiting;
             return;
@@ -237,7 +243,12 @@ impl Game {
         self.idle_ms = self.idle_ms.saturating_add(dt_ms);
         self.sound_ms = self.sound_ms.saturating_sub(dt_ms);
         self.naming_ms = self.naming_ms.saturating_sub(dt_ms);
-        for t in [&mut self.tickled_ms, &mut self.chewing_ms, &mut self.happy_ms, &mut self.leaving_ms] {
+        for t in [
+            &mut self.tickled_ms,
+            &mut self.chewing_ms,
+            &mut self.happy_ms,
+            &mut self.leaving_ms,
+        ] {
             *t = t.map(|t| t.saturating_add(dt_ms));
         }
         if let Some(a) = accel {
@@ -258,9 +269,16 @@ impl Game {
 
         let before = self.scene;
         self.scene = self.arrange();
-        let dirty_bands =
-            if core::mem::take(&mut self.redraw_all) { ALL_BANDS } else { self.changes(&before, &self.scene) };
-        Update { dirty_bands, play: self.play.take(), dim: self.idle_ms >= DIM_AFTER_MS }
+        let dirty_bands = if core::mem::take(&mut self.redraw_all) {
+            ALL_BANDS
+        } else {
+            self.changes(&before, &self.scene)
+        };
+        Update {
+            dirty_bands,
+            play: self.play.take(),
+            dim: self.idle_ms >= DIM_AFTER_MS,
+        }
     }
 
     /// Move the food along, and be happy once there is none left.
@@ -281,10 +299,11 @@ impl Game {
         }
         // One at a time, so that every name is heard to its end.
         let flying = self.food.iter().any(|f| matches!(f.1, Place::Flying(_)));
-        if !flying && self.naming_ms <= FLIGHT_MS {
-            if let Some(next) = self.food.iter_mut().find(|f| f.1 == Place::Waiting) {
-                next.1 = Place::Flying(0);
-            }
+        if !flying
+            && self.naming_ms <= FLIGHT_MS
+            && let Some(next) = self.food.iter_mut().find(|f| f.1 == Place::Waiting)
+        {
+            next.1 = Place::Flying(0);
         }
         if self.sound_ms > 0 || self.food.iter().any(|f| f.1 != Place::Eaten) {
             return;
@@ -308,7 +327,12 @@ impl Game {
     fn appear(&mut self) {
         self.animal = self.animals.take(&mut self.rng);
         self.food = core::array::from_fn(|_| (self.foods.take(&mut self.rng), Place::Plate));
-        (self.tickled_ms, self.chewing_ms, self.happy_ms, self.leaving_ms) = (None, None, None, None);
+        (
+            self.tickled_ms,
+            self.chewing_ms,
+            self.happy_ms,
+            self.leaving_ms,
+        ) = (None, None, None, None);
         (self.here_ms, self.naming_ms) = (0, 0);
         let n = self.random(2);
         self.say(Sound(self.animal().hungry[n], None));
@@ -322,7 +346,12 @@ impl Game {
 
     /// How far the mouth is open, 0..=1.
     fn hunger(&self) -> f32 {
-        if let Some(Place::Flying(t)) = self.food.iter().map(|f| f.1).find(|p| matches!(p, Place::Flying(_))) {
+        if let Some(Place::Flying(t)) = self
+            .food
+            .iter()
+            .map(|f| f.1)
+            .find(|p| matches!(p, Place::Flying(_)))
+        {
             return (t as f32 / 140.0).min(1.0);
         }
         // Closed at every bite.
@@ -336,7 +365,11 @@ impl Game {
         }
         // "Aah!", every few seconds.
         let t = (self.here_ms % 2600) as f32 / 1000.0;
-        if (1.0..2.2).contains(&t) { 0.75 * libm::sinf((t - 1.0) / 1.2 * PI).min(0.8) / 0.8 } else { 0.0 }
+        if (1.0..2.2).contains(&t) {
+            0.75 * libm::sinf((t - 1.0) / 1.2 * PI).min(0.8) / 0.8
+        } else {
+            0.0
+        }
     }
 
     fn arrange(&self) -> Scene {
@@ -367,7 +400,13 @@ impl Game {
         let s = animal.face;
         let scale = (FACE / s.width as f32).min(FACE / s.height as f32) * size;
         let sy = scale * (1.0 + stretch);
-        let face = Pose { x: MIDDLE, y: CHIN - lift, sx: scale * (1.0 - 0.7 * stretch), sy, lean };
+        let face = Pose {
+            x: MIDDLE,
+            y: CHIN - lift,
+            sx: scale * (1.0 - 0.7 * stretch),
+            sy,
+            lean,
+        };
 
         let (mx, my, half) = animal.mouth;
         let up = (s.height as f32 - (my - f32::from(s.crop.1))) * face.sy;
@@ -376,7 +415,11 @@ impl Game {
             x: face.x + up * lean + (mx - f32::from(s.crop.0) - s.width as f32 / 2.0) * face.sx,
             y: face.y - up,
             rx: half * face.sx * (0.7 + 0.3 * open),
-            ry: if open < 0.06 { 0.0 } else { half * face.sy * 0.92 * open },
+            ry: if open < 0.06 {
+                0.0
+            } else {
+                half * face.sy * 0.92 * open
+            },
         };
 
         let food = core::array::from_fn(|i| {
@@ -384,21 +427,40 @@ impl Game {
             let s = FOODS[food].picture;
             // On whole pixels, where it is sharp and quick to draw.
             let x = PLATES[i] + if s.width % 2 == 1 { 0.5 } else { 0.0 };
-            let rest = Pose { x, y: PLATE, sx: size, sy: size, lean: 0.0 };
+            let rest = Pose {
+                x,
+                y: PLATE,
+                sx: size,
+                sy: size,
+                lean: 0.0,
+            };
             match place {
                 Place::Eaten => None,
                 Place::Plate => {
                     // One after the other hops: "Take me!"
                     let turn = ((self.here_ms + 2600 - 870 * i as u32) % 2600) as f32 / 1000.0;
-                    let hop = if self.here_ms > 1500 && turn < 0.34 { libm::sinf(turn / 0.34 * PI) } else { 0.0 };
-                    Some(Pose { y: PLATE - 13.0 * hop, sy: size * (1.0 + 0.05 * hop), ..rest })
+                    let hop = if self.here_ms > 1500 && turn < 0.34 {
+                        libm::sinf(turn / 0.34 * PI)
+                    } else {
+                        0.0
+                    };
+                    Some(Pose {
+                        y: PLATE - 13.0 * hop,
+                        sy: size * (1.0 + 0.05 * hop),
+                        ..rest
+                    })
                 }
-                Place::Waiting => Some(Pose { y: PLATE - 10.0, lean: 0.14 * libm::sinf(TAU * 5.0 * t), ..rest }),
+                Place::Waiting => Some(Pose {
+                    y: PLATE - 10.0,
+                    lean: 0.14 * libm::sinf(TAU * 5.0 * t),
+                    ..rest
+                }),
                 Place::Flying(ms) => {
                     let p = (ms as f32 / FLIGHT_MS as f32).min(1.0);
                     let shrink = 1.0 - 0.6 * p * p;
                     let half = s.height as f32 / 2.0;
-                    let y = (PLATE - half) + (mouth.y - (PLATE - half)) * p - 46.0 * libm::sinf(p * PI);
+                    let y =
+                        (PLATE - half) + (mouth.y - (PLATE - half)) * p - 46.0 * libm::sinf(p * PI);
                     Some(Pose {
                         x: rest.x + (mouth.x - rest.x) * p,
                         y: y + half * shrink,
@@ -416,7 +478,10 @@ impl Game {
             let t = t - if i % 2 == 0 { 0.0 } else { BITE_S / 2.0 };
             let aside = (i as f32 - (CRUMBS - 1) as f32 / 2.0) * 34.0;
             let up = 150.0 + 50.0 * ((i * 5) % 4) as f32;
-            (t > 0.0).then_some((mouth.x + aside * (0.4 + 1.6 * t), mouth.y - up * t + 620.0 * t * t))
+            (t > 0.0).then_some((
+                mouth.x + aside * (0.4 + 1.6 * t),
+                mouth.y - up * t + 620.0 * t * t,
+            ))
         });
         let hearts = core::array::from_fn(|i| {
             let t = seconds(self.happy_ms.filter(|_| self.leaving_ms.is_none()))? - 0.28 * i as f32;
@@ -426,9 +491,21 @@ impl Game {
             let size = (t / 0.2).min((1.5 - t) / 0.3).min(1.0) * if i % 2 == 0 { 1.0 } else { 0.7 };
             let side = [-138.0, 132.0, -92.0, 104.0, -140.0][i];
             let x = MIDDLE + side + 9.0 * libm::sinf(TAU * 0.9 * t + i as f32);
-            Some(Pose { x, y: 250.0 - 130.0 * t, sx: size, sy: size, lean: 0.0 })
+            Some(Pose {
+                x,
+                y: 250.0 - 130.0 * t,
+                sx: size,
+                sy: size,
+                lean: 0.0,
+            })
         });
-        Scene { face, mouth, food, crumbs, hearts }
+        Scene {
+            face,
+            mouth,
+            food,
+            crumbs,
+            hearts,
+        }
     }
 
     /// Bands that differ between two scenes.
@@ -446,16 +523,26 @@ impl Game {
                 mark(s.mouth.rows());
             }
         }
-        let foods = a.food.iter().zip(&b.food).zip(self.food.iter().map(|f| FOODS[f.0].picture));
+        let foods = a
+            .food
+            .iter()
+            .zip(&b.food)
+            .zip(self.food.iter().map(|f| FOODS[f.0].picture));
         let hearts = a.hearts.iter().zip(&b.hearts).zip([&art::HEART; HEARTS]);
         for ((old, new), sprite) in foods.chain(hearts) {
             if old != new {
-                [old, new].into_iter().flatten().for_each(|p| mark(sprite.rows(p)));
+                [old, new]
+                    .into_iter()
+                    .flatten()
+                    .for_each(|p| mark(sprite.rows(p)));
             }
         }
         for (old, new) in a.crumbs.iter().zip(&b.crumbs) {
             if old != new {
-                [old, new].into_iter().flatten().for_each(|c| mark((c.1 as i32 - 6, c.1 as i32 + 7)));
+                [old, new]
+                    .into_iter()
+                    .flatten()
+                    .for_each(|c| mark((c.1 as i32 - 6, c.1 as i32 + 7)));
             }
         }
         dirty
@@ -491,18 +578,38 @@ impl View {
         for (y, line) in (top as i32..).zip(out.as_chunks_mut::<{ WIDTH * 2 }>().0) {
             fill(line, if y < TABLE { animal.wall } else { [0; 3] });
         }
-        let draw = |s: &Sprite, p: &Pose, out: &mut [u8; BAND_BYTES]| s.draw(self.art.0, p, top, out);
+        let draw =
+            |s: &Sprite, p: &Pose, out: &mut [u8; BAND_BYTES]| s.draw(self.art.0, p, top, out);
         draw(animal.face, &scene.face, out);
         scene.mouth.draw(top, out);
         for (y, line) in (top as i32..).zip(out.as_chunks_mut::<{ WIDTH * 2 }>().0) {
             if y >= TABLE {
-                fill(line, if y < TABLE + TABLE_EDGE { [250, 205, 150] } else { [222, 160, 104] });
+                fill(
+                    line,
+                    if y < TABLE + TABLE_EDGE {
+                        [250, 205, 150]
+                    } else {
+                        [222, 160, 104]
+                    },
+                );
             }
         }
         for x in PLATES {
             ellipse(top, out, (x, PLATE - 3.0, 57.0, 17.0), [180, 122, 76], None);
-            ellipse(top, out, (x, PLATE - 7.0, 56.0, 16.0), [250, 250, 255], None);
-            ellipse(top, out, (x, PLATE - 7.0, 41.0, 10.0), [222, 228, 240], None);
+            ellipse(
+                top,
+                out,
+                (x, PLATE - 7.0, 56.0, 16.0),
+                [250, 250, 255],
+                None,
+            );
+            ellipse(
+                top,
+                out,
+                (x, PLATE - 7.0, 41.0, 10.0),
+                [222, 228, 240],
+                None,
+            );
         }
         for (pose, food) in scene.food.iter().zip(self.foods) {
             if let Some(pose) = pose {
@@ -536,13 +643,25 @@ impl Mouth {
         let inside = (x, y, rx, ry);
         ellipse(top, out, (x, y, rx + 2.5, ry + 2.5), [70, 25, 35], None);
         ellipse(top, out, inside, [130, 25, 50], None);
-        ellipse(top, out, (x, y + ry * 0.75, rx * 0.72, ry * 0.62), [250, 120, 140], Some(inside));
+        ellipse(
+            top,
+            out,
+            (x, y + ry * 0.75, rx * 0.72, ry * 0.62),
+            [250, 120, 140],
+            Some(inside),
+        );
     }
 }
 
 /// Draw the part of an ellipse (middle and half axes) that is in the band
 /// starting at row `top`, and inside another ellipse.
-fn ellipse(top: usize, out: &mut [u8; BAND_BYTES], shape: Ellipse, color: [u8; 3], within: Option<Ellipse>) {
+fn ellipse(
+    top: usize,
+    out: &mut [u8; BAND_BYTES],
+    shape: Ellipse,
+    color: [u8; 3],
+    within: Option<Ellipse>,
+) {
     let (cx, cy, rx, ry) = shape;
     // How much of a pixel is covered, 0..=1.
     let cover = |(cx, cy, rx, ry): Ellipse, x: f32, y: f32| {
@@ -557,7 +676,10 @@ fn ellipse(top: usize, out: &mut [u8; BAND_BYTES], shape: Ellipse, color: [u8; 3
         // The ends of this row, a pixel further out.
         let d = (1.0 - ((y - cy) / (ry + 1.0)) * ((y - cy) / (ry + 1.0))).max(0.0);
         let half = (rx + 1.0) * libm::sqrtf(d) + 1.0;
-        let (x0, x1) = ((cx - half).max(0.0) as usize, ((cx + half) as usize + 1).min(WIDTH));
+        let (x0, x1) = (
+            (cx - half).max(0.0) as usize,
+            ((cx + half) as usize + 1).min(WIDTH),
+        );
         // Everything between the edges is filled at once; only those need the square roots.
         let mut solid = x1..x1;
         if within.is_none() && ry > 1.0 {
@@ -567,12 +689,17 @@ fn ellipse(top: usize, out: &mut [u8; BAND_BYTES], shape: Ellipse, color: [u8; 3
                 let from = (cx - half).max(0.0) as usize;
                 solid = from..((cx + half).max(0.0) as usize).clamp(from, x1);
                 let [r, g, b] = color.map(u32::from);
-                line[from * 2..solid.end * 2].as_chunks_mut::<2>().0.fill(rgb565(r, g, b).to_be_bytes());
+                line[from * 2..solid.end * 2]
+                    .as_chunks_mut::<2>()
+                    .0
+                    .fill(rgb565(r, g, b).to_be_bytes());
             }
         }
         for x in (x0..solid.start).chain(solid.end..x1) {
             let middle = x as f32 + 0.5;
-            let alpha = within.map_or(1.0, |w| cover(w, middle, y)).min(cover(shape, middle, y));
+            let alpha = within
+                .map_or(1.0, |w| cover(w, middle, y))
+                .min(cover(shape, middle, y));
             blend(&mut line[x * 2..][..2], color, (alpha * 256.0) as u32);
         }
     }
@@ -584,13 +711,19 @@ fn blend(px: &mut [u8], color: [u8; 3], alpha: u32) {
         return;
     }
     let under = u32::from(u16::from_be_bytes([px[0], px[1]]));
-    let under = [(under >> 11) << 3, (under >> 5 & 0x3F) << 2, (under & 0x1F) << 3];
+    let under = [
+        (under >> 11) << 3,
+        (under >> 5 & 0x3F) << 2,
+        (under & 0x1F) << 3,
+    ];
     let mix = |i: usize| (u32::from(color[i]) * alpha + under[i] * (256 - alpha)) >> 8;
     px.copy_from_slice(&rgb565(mix(0), mix(1), mix(2)).to_be_bytes());
 }
 
 fn fill(line: &mut [u8; WIDTH * 2], [r, g, b]: [u8; 3]) {
-    line.as_chunks_mut::<2>().0.fill(rgb565(r.into(), g.into(), b.into()).to_be_bytes());
+    line.as_chunks_mut::<2>()
+        .0
+        .fill(rgb565(r.into(), g.into(), b.into()).to_be_bytes());
 }
 
 /// Hands out the numbers below `N` in random order, all of them before any comes again.
@@ -601,7 +734,10 @@ struct Bag<const N: usize> {
 
 impl<const N: usize> Bag<N> {
     fn new() -> Self {
-        Self { order: core::array::from_fn(|i| i as u8), left: N }
+        Self {
+            order: core::array::from_fn(|i| i as u8),
+            left: N,
+        }
     }
 
     fn take(&mut self, rng: &mut u32) -> usize {
@@ -637,7 +773,11 @@ mod tests {
     use std::vec::Vec;
 
     const DT: u32 = 30;
-    const STILL: Option<Accel> = Some(Accel { x: 0.0, y: 1.0, z: 0.0 });
+    const STILL: Option<Accel> = Some(Accel {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    });
 
     fn new_game(seed: u32) -> Game {
         static ART: std::sync::OnceLock<Art> = std::sync::OnceLock::new();
@@ -646,12 +786,19 @@ mod tests {
     }
 
     fn run(g: &mut Game, ms: u32) -> Vec<Sound> {
-        (0..ms / DT).filter_map(|_| g.update(DT, STILL).play).collect()
+        (0..ms / DT)
+            .filter_map(|_| g.update(DT, STILL).play)
+            .collect()
     }
 
     fn names(g: &Game, said: &[Sound]) -> Vec<&'static str> {
         let _ = g;
-        let name = |s: &Sound| FOODS.iter().find(|f| f.yum.iter().any(|&y| Some(y) == s.1)).map(|f| f.name);
+        let name = |s: &Sound| {
+            FOODS
+                .iter()
+                .find(|f| f.yum.iter().any(|&y| Some(y) == s.1))
+                .map(|f| f.name)
+        };
         said.iter().filter_map(name).collect()
     }
 
@@ -671,7 +818,10 @@ mod tests {
         }
         assert!(g.happy_ms.is_some() && g.animal == animal);
         run(&mut g, 3000);
-        assert!(g.animal != animal && g.foods().iter().all(Option::is_some), "the next one is hungry");
+        assert!(
+            g.animal != animal && g.foods().iter().all(Option::is_some),
+            "the next one is hungry"
+        );
     }
 
     #[test]
@@ -693,7 +843,8 @@ mod tests {
             }
         }
         let mut heard = names(&g, &said);
-        (heard.sort(), wanted.sort());
+        heard.sort();
+        wanted.sort();
         assert_eq!(heard, wanted);
     }
 
@@ -751,7 +902,11 @@ mod tests {
     #[test]
     fn two_clips_play_in_a_row() {
         let (a, b) = (THANKS[0], MORE[0]);
-        assert!(Sound(a, Some(b)).samples().eq(a.samples().chain(b.samples())));
+        assert!(
+            Sound(a, Some(b))
+                .samples()
+                .eq(a.samples().chain(b.samples()))
+        );
         assert!(Sound(a, None).samples().eq(a.samples()));
     }
 
@@ -771,10 +926,20 @@ mod tests {
                     _ => {}
                 }
                 let x = if (f / 30) % 2 == 0 { 1.0 } else { -1.0 };
-                let u = g.update(DT, Some(Accel { x: x * 0.3, y: 0.9, z: 0.0 }));
+                let u = g.update(
+                    DT,
+                    Some(Accel {
+                        x: x * 0.3,
+                        y: 0.9,
+                        z: 0.0,
+                    }),
+                );
                 for (b, buf) in before.iter_mut().enumerate() {
                     g.view().render_band(b, &mut after);
-                    assert!(u.dirty_bands & (1 << b) != 0 || *buf == after, "frame {f}: band {b}");
+                    assert!(
+                        u.dirty_bands & (1 << b) != 0 || *buf == after,
+                        "frame {f}: band {b}"
+                    );
                     *buf = after;
                 }
             }

@@ -22,7 +22,10 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("screenshots") {
         return screenshots(args.get(2).map(String::as_str).unwrap_or("screenshots"));
     }
-    let scale = std::env::var("SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let scale = std::env::var("SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1);
     let mut display = SimulatorDisplay::<Rgb565>::new(Size::new(WIDTH, HEIGHT));
     let settings = OutputSettingsBuilder::new().scale(scale).build();
     let mut window = Window::new("ESP32-S3-Touch-AMOLED-1.8 simulator", &settings);
@@ -31,19 +34,30 @@ fn main() {
     let start = Instant::now();
     let mut tilt = (0.0f32, 0.0f32);
     let mut pressed = false;
-    let mut battery = Battery { percent: 87, charging: false };
+    let mut battery = Battery {
+        percent: 87,
+        charging: false,
+    };
 
     window.update(&display);
     'run: loop {
         for ev in window.events() {
             match ev {
                 SimulatorEvent::Quit => break 'run,
-                SimulatorEvent::MouseButtonDown { mouse_btn: MouseButton::Left, point } => {
+                SimulatorEvent::MouseButtonDown {
+                    mouse_btn: MouseButton::Left,
+                    point,
+                } => {
                     pressed = true;
                     act(shell.touch(TouchEvent::Down(point)));
                 }
-                SimulatorEvent::MouseMove { point } if pressed => act(shell.touch(TouchEvent::Move(point))),
-                SimulatorEvent::MouseButtonUp { mouse_btn: MouseButton::Left, point } => {
+                SimulatorEvent::MouseMove { point } if pressed => {
+                    act(shell.touch(TouchEvent::Move(point)))
+                }
+                SimulatorEvent::MouseButtonUp {
+                    mouse_btn: MouseButton::Left,
+                    point,
+                } => {
                     pressed = false;
                     act(shell.touch(TouchEvent::Up(point)));
                 }
@@ -77,7 +91,11 @@ fn main() {
             uptime_ms: start.elapsed().as_millis() as u64,
             clock: Some(clock),
             battery: Some(battery),
-            accel: shell.wants_accel().then_some(Accel { x: tilt.0, y: tilt.1, z }),
+            accel: shell.wants_accel().then_some(Accel {
+                x: tilt.0,
+                y: tilt.1,
+                z,
+            }),
         });
 
         if shell.needs_redraw() {
@@ -102,9 +120,24 @@ fn screenshots(dir: &str) {
     let mut shell = Shell::new(200);
     let env = Env {
         uptime_ms: 754_000,
-        clock: Some(Clock { hour: 14, minute: 7, second: 42, day: 22, month: 8, year: 2026, weekday: 6 }),
-        battery: Some(Battery { percent: 87, charging: true }),
-        accel: Some(Accel { x: 0.31, y: -0.18, z: 0.93 }),
+        clock: Some(Clock {
+            hour: 14,
+            minute: 7,
+            second: 42,
+            day: 22,
+            month: 8,
+            year: 2026,
+            weekday: 6,
+        }),
+        battery: Some(Battery {
+            percent: 87,
+            charging: true,
+        }),
+        accel: Some(Accel {
+            x: 0.31,
+            y: -0.18,
+            z: 0.93,
+        }),
     };
     // Launcher tile centres, from ui::apps::launcher's grid.
     let open = [
@@ -121,7 +154,10 @@ fn screenshots(dir: &str) {
         shell.update(env);
         shell.draw(&mut display).unwrap();
         let path = format!("{dir}/{}.png", screen.title().to_lowercase());
-        display.to_rgb_output_image(&settings).save_png(&path).unwrap();
+        display
+            .to_rgb_output_image(&settings)
+            .save_png(&path)
+            .unwrap();
         println!("wrote {path}");
         if tap.is_some() {
             shell.gesture(Gesture::Tap(Point::new(10, 10)));

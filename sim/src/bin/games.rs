@@ -23,22 +23,41 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("screenshots") {
         return screenshots(args.get(2).map(String::as_str).unwrap_or("screenshots"));
     }
-    let scale = std::env::var("SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let scale = std::env::var("SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1);
     let mut display = new_display();
     let mut window = Window::new("Games", &OutputSettingsBuilder::new().scale(scale).build());
-    let mut power = Power { battery: Some(80), charging: false };
+    let mut power = Power {
+        battery: Some(80),
+        charging: false,
+    };
     let mut menu = Menu::default();
     window.update(&display);
     'run: loop {
         let mut start = None;
         for event in window.events() {
             match event {
-                SimulatorEvent::Quit | SimulatorEvent::KeyDown { keycode: Keycode::Escape, .. } => break 'run,
-                SimulatorEvent::MouseButtonDown { mouse_btn: MouseButton::Left, point } => {
+                SimulatorEvent::Quit
+                | SimulatorEvent::KeyDown {
+                    keycode: Keycode::Escape,
+                    ..
+                } => break 'run,
+                SimulatorEvent::MouseButtonDown {
+                    mouse_btn: MouseButton::Left,
+                    point,
+                } => {
                     start = start.or(menu.touch(point.x, point.y));
                 }
-                SimulatorEvent::KeyDown { keycode: Keycode::C, .. } => power.charging = !power.charging,
-                SimulatorEvent::KeyDown { keycode: Keycode::B, .. } => {
+                SimulatorEvent::KeyDown {
+                    keycode: Keycode::C,
+                    ..
+                } => power.charging = !power.charging,
+                SimulatorEvent::KeyDown {
+                    keycode: Keycode::B,
+                    ..
+                } => {
                     power.battery = match power.battery {
                         Some(p) => p.checked_sub(5),
                         None => Some(100),
@@ -68,7 +87,8 @@ fn play(game: Game) {
     };
     let cargo = std::env::var("CARGO").unwrap_or("cargo".into());
     let mut run = Command::new(cargo);
-    run.current_dir(env!("CARGO_MANIFEST_DIR")).args(["run", "--release", "--bin", name]);
+    run.current_dir(env!("CARGO_MANIFEST_DIR"))
+        .args(["run", "--release", "--bin", name]);
     if let Err(e) = run.status() {
         eprintln!("cannot start {name}: {e}");
     }
@@ -84,7 +104,9 @@ fn draw(menu: &mut Menu, display: &mut SimulatorDisplay<Rgb565>) {
     for band in (0..BANDS).filter(|b| dirty & (1 << b) != 0) {
         menu.render_band(band, &mut buf);
         let raw = ImageRaw::<Rgb565, BigEndian>::new(&buf, WIDTH as u32);
-        Image::new(&raw, Point::new(0, (band * BAND) as i32)).draw(display).unwrap();
+        Image::new(&raw, Point::new(0, (band * BAND) as i32))
+            .draw(display)
+            .unwrap();
     }
 }
 

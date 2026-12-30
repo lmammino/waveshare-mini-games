@@ -7,7 +7,11 @@ use embedded_graphics::{
 use profont::PROFONT_14_POINT;
 
 use super::{App, AppAction};
-use crate::{input::Gesture, shell::{Env, Screen}, theme, widgets};
+use crate::{
+    input::Gesture,
+    shell::{Env, Screen},
+    theme, widgets,
+};
 
 const TILE: u32 = 150;
 const COLS: [i32; 2] = [22, 196];
@@ -40,27 +44,47 @@ impl Launcher {
     }
 
     pub fn hit(&self, p: Point) -> Option<Screen> {
-        self.tiles.iter().find(|t| t.rect.contains(p)).map(|t| t.screen)
+        self.tiles
+            .iter()
+            .find(|t| t.rect.contains(p))
+            .map(|t| t.screen)
     }
 
-    fn icon<D: DrawTarget<Color = Rgb565>>(d: &mut D, screen: Screen, c: Point) -> Result<(), D::Error> {
+    fn icon<D: DrawTarget<Color = Rgb565>>(
+        d: &mut D,
+        screen: Screen,
+        c: Point,
+    ) -> Result<(), D::Error> {
         let ring = |w| PrimitiveStyle::with_stroke(theme::TEXT, w);
         let fill = PrimitiveStyle::with_fill(theme::TEXT);
         match screen {
             Screen::Clock => {
                 Circle::with_center(c, 56).into_styled(ring(4)).draw(d)?;
-                Line::new(c, c + Point::new(0, -18)).into_styled(ring(3)).draw(d)?;
-                Line::new(c, c + Point::new(13, 0)).into_styled(ring(3)).draw(d)?;
+                Line::new(c, c + Point::new(0, -18))
+                    .into_styled(ring(3))
+                    .draw(d)?;
+                Line::new(c, c + Point::new(13, 0))
+                    .into_styled(ring(3))
+                    .draw(d)?;
             }
             Screen::Tilt => {
                 Circle::with_center(c, 56).into_styled(ring(3)).draw(d)?;
                 Circle::with_center(c, 8).into_styled(ring(1)).draw(d)?;
-                Circle::with_center(c + Point::new(9, -7), 18).into_styled(fill).draw(d)?;
+                Circle::with_center(c + Point::new(9, -7), 18)
+                    .into_styled(fill)
+                    .draw(d)?;
             }
             Screen::Settings => {
                 Circle::with_center(c, 44).into_styled(ring(8)).draw(d)?;
-                for (dx, dy, w, h) in [(-6, -34, 12, 12), (-6, 22, 12, 12), (-34, -6, 12, 12), (22, -6, 12, 12)] {
-                    Rectangle::new(c + Point::new(dx, dy), Size::new(w, h)).into_styled(fill).draw(d)?;
+                for (dx, dy, w, h) in [
+                    (-6, -34, 12, 12),
+                    (-6, 22, 12, 12),
+                    (-34, -6, 12, 12),
+                    (22, -6, 12, 12),
+                ] {
+                    Rectangle::new(c + Point::new(dx, dy), Size::new(w, h))
+                        .into_styled(fill)
+                        .draw(d)?;
                 }
             }
             Screen::Launcher => {}
@@ -92,7 +116,14 @@ impl App for Launcher {
             widgets::rounded(d, t.rect, 18, Some(t.color), None)?;
             let c = t.rect.center();
             Self::icon(d, t.screen, c + Point::new(0, -14))?;
-            widgets::text(d, t.screen.title(), c + Point::new(0, 52), &PROFONT_14_POINT, theme::TEXT, Alignment::Center)?;
+            widgets::text(
+                d,
+                t.screen.title(),
+                c + Point::new(0, 52),
+                &PROFONT_14_POINT,
+                theme::TEXT,
+                Alignment::Center,
+            )?;
         }
         Ok(())
     }

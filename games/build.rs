@@ -14,12 +14,18 @@ fn main() {
         let [r, g, b] = p.map(u16::from);
         // Black stays black, so that those pixels are really off.
         let d = if [r, g, b] == [0; 3] { 0 } else { d };
-        let c = ((r + d / 2).min(255) >> 3) << 11 | ((g + d / 4).min(255) >> 2) << 5 | (b + d / 2).min(255) >> 3;
+        let c = ((r + d / 2).min(255) >> 3) << 11
+            | ((g + d / 4).min(255) >> 2) << 5
+            | (b + d / 2).min(255) >> 3;
         c.to_be_bytes()
     });
     fs::write(format!("{out}/menu.rgb565"), pixels.collect::<Vec<_>>()).unwrap();
     let glyphs = read("glyphs", (312, 32));
-    fs::write(format!("{out}/glyphs.alpha"), glyphs.iter().map(|p| p[0]).collect::<Vec<_>>()).unwrap();
+    fs::write(
+        format!("{out}/glyphs.alpha"),
+        glyphs.iter().map(|p| p[0]).collect::<Vec<_>>(),
+    )
+    .unwrap();
 }
 
 fn read(name: &str, size: (u32, u32)) -> Vec<[u8; 3]> {
@@ -27,7 +33,11 @@ fn read(name: &str, size: (u32, u32)) -> Vec<[u8; 3]> {
     let mut reader = png::Decoder::new(file).read_info().unwrap();
     let mut buf = vec![0; reader.output_buffer_size().unwrap()];
     let info = reader.next_frame(&mut buf).unwrap();
-    assert_eq!((info.color_type, info.bit_depth), (png::ColorType::Rgb, png::BitDepth::Eight), "{name}");
+    assert_eq!(
+        (info.color_type, info.bit_depth),
+        (png::ColorType::Rgb, png::BitDepth::Eight),
+        "{name}"
+    );
     assert_eq!((info.width, info.height), size, "{name}");
     buf.as_chunks::<3>().0.to_vec()
 }

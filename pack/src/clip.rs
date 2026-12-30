@@ -30,7 +30,18 @@ impl Clip {
     }
 
     pub fn samples(&self) -> Samples {
-        Samples { bits: Bits { bytes: &self.0[4..], at: 0 }, left: self.len(), in_block: 0, order: 0, k: 0, rough: 0, past: [0; 3] }
+        Samples {
+            bits: Bits {
+                bytes: &self.0[4..],
+                at: 0,
+            },
+            left: self.len(),
+            in_block: 0,
+            order: 0,
+            k: 0,
+            rough: 0,
+            past: [0; 3],
+        }
     }
 }
 
@@ -102,7 +113,9 @@ impl Bits {
         let from = self.at / 8;
         let word = match self.bytes.get(from..from + 4) {
             Some(b) => u32::from_be_bytes([b[0], b[1], b[2], b[3]]),
-            None => (from..from + 4).fold(0, |w, i| w << 8 | u32::from(*self.bytes.get(i).unwrap_or(&0xFF))),
+            None => (from..from + 4).fold(0, |w, i| {
+                w << 8 | u32::from(*self.bytes.get(i).unwrap_or(&0xFF))
+            }),
         };
         word << (self.at % 8)
     }
@@ -144,8 +157,13 @@ pub fn pack_clip(samples: &[i16], fainter: Option<u32>) -> alloc::vec::Vec<u8> {
     let mut past = [0i32; 3];
     for block in samples.chunks(BLOCK as usize) {
         // Rounding to steps of `s` makes noise with a power of `s * s / 12`.
-        let power = block.iter().map(|&s| i64::from(s).pow(2) as u64).sum::<u64>() / block.len() as u64;
-        let fits = |rough: &u32| fainter.is_some_and(|f| (u64::from(f) << (2 * rough)) <= 12 * power);
+        let power = block
+            .iter()
+            .map(|&s| i64::from(s).pow(2) as u64)
+            .sum::<u64>()
+            / block.len() as u64;
+        let fits =
+            |rough: &u32| fainter.is_some_and(|f| (u64::from(f) << (2 * rough)) <= 12 * power);
         let rough = (1..12).take_while(fits).last().unwrap_or(0);
         // Predict from what will be unpacked, so that the rounding doesn't add up.
         let folded = |order: u32| -> (Vec<u32>, [i32; 3]) {
@@ -160,8 +178,11 @@ pub fn pack_clip(samples: &[i16], fainter: Option<u32>) -> alloc::vec::Vec<u8> {
         };
         let cost = |errors: &[u32], k: u32| errors.iter().map(|e| (e >> k) + 1 + k).sum::<u32>();
         let tried: Vec<_> = (0..4).map(folded).collect();
-        let (_, order, k) =
-            (0..4).flat_map(|o| (0..16).map(move |k| (o, k))).map(|(o, k)| (cost(&tried[o].0, k), o, k)).min().unwrap();
+        let (_, order, k) = (0..4)
+            .flat_map(|o| (0..16).map(move |k| (o, k)))
+            .map(|(o, k)| (cost(&tried[o].0, k), o, k))
+            .min()
+            .unwrap();
         put(order as u32, 2);
         put(k, 4);
         put(rough, 4);
@@ -175,7 +196,11 @@ pub fn pack_clip(samples: &[i16], fainter: Option<u32>) -> alloc::vec::Vec<u8> {
         past = tried[order].1;
     }
     let mut out = (samples.len() as u32).to_le_bytes().to_vec();
-    out.extend(bits.chunks(8).map(|b| b.iter().enumerate().fold(0u8, |byte, (i, &bit)| byte | u8::from(bit) << (7 - i))));
+    out.extend(bits.chunks(8).map(|b| {
+        b.iter()
+            .enumerate()
+            .fold(0u8, |byte, (i, &bit)| byte | u8::from(bit) << (7 - i))
+    }));
     out
 }
 
@@ -200,7 +225,11 @@ mod tests {
         there_and_back(&vec![0; 1000]);
         // The largest jumps there are, alone and all the time.
         there_and_back(&[i16::MIN, i16::MAX, i16::MIN, i16::MIN, i16::MAX]);
-        there_and_back(&(0..5000).map(|i| if i % 700 == 0 { i16::MIN } else { 1 }).collect::<Vec<_>>());
+        there_and_back(
+            &(0..5000)
+                .map(|i| if i % 700 == 0 { i16::MIN } else { 1 })
+                .collect::<Vec<_>>(),
+        );
         let mut x = 1u32;
         let noise: Vec<i16> = (0..5000)
             .map(|_| {
@@ -209,7 +238,9 @@ mod tests {
             })
             .collect();
         there_and_back(&noise);
-        let smooth: Vec<i16> = (0..5000).map(|i| ((i % 400 - 200i32).pow(2) / 2) as i16).collect();
+        let smooth: Vec<i16> = (0..5000)
+            .map(|i| ((i % 400 - 200i32).pow(2) / 2) as i16)
+            .collect();
         assert!(there_and_back(&smooth) < 5000);
     }
 
@@ -250,7 +281,10 @@ mod tests {
         assert!(packed.len() < picture.len() / 10);
         let mut out = vec![0; picture.len()];
         assert!(crate::unpack(&packed, &mut out) && out == picture);
-        assert!(!crate::unpack(&packed[..packed.len() / 2], &mut out), "half a file");
+        assert!(
+            !crate::unpack(&packed[..packed.len() / 2], &mut out),
+            "half a file"
+        );
         assert!(!crate::unpack(&packed, &mut out[1..]), "too small");
     }
 }

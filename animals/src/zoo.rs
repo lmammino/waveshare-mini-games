@@ -39,7 +39,15 @@ pub struct Animal {
 
 macro_rules! clip {
     ($folder:literal, $name:literal, $number:literal) => {
-        Clip::new(include_bytes!(concat!(env!("OUT_DIR"), "/", $folder, "/", $name, $number, ".clip")))
+        Clip::new(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/",
+            $folder,
+            "/",
+            $name,
+            $number,
+            ".clip"
+        )))
     };
 }
 
@@ -118,21 +126,55 @@ mod tests {
     #[test]
     fn clips_are_short_audible_16k_mono() {
         for a in &ANIMALS {
-            let hellos = a.hellos.iter().zip(1..).map(|(c, n)| (*c, std::format!("voices/{}.{n}", a.name), 2500));
-            for (clip, file, longest) in hellos.chain([(a.sound, std::format!("sounds/{}", a.name), 5500)]) {
+            let hellos = a
+                .hellos
+                .iter()
+                .zip(1..)
+                .map(|(c, n)| (*c, std::format!("voices/{}.{n}", a.name), 2500));
+            for (clip, file, longest) in
+                hellos.chain([(a.sound, std::format!("sounds/{}", a.name), 5500)])
+            {
                 let w = std::fs::read(std::format!("assets/{file}.wav")).unwrap();
-                assert_eq!((&w[..4], &w[8..16]), (&b"RIFF"[..], &b"WAVEfmt "[..]), "{file}");
+                assert_eq!(
+                    (&w[..4], &w[8..16]),
+                    (&b"RIFF"[..], &b"WAVEfmt "[..]),
+                    "{file}"
+                );
                 assert_eq!(u16::from_le_bytes([w[22], w[23]]), 1, "{file}: channels");
-                assert_eq!(u32::from_le_bytes([w[24], w[25], w[26], w[27]]), SOUND_SAMPLE_RATE, "{file}");
+                assert_eq!(
+                    u32::from_le_bytes([w[24], w[25], w[26], w[27]]),
+                    SOUND_SAMPLE_RATE,
+                    "{file}"
+                );
                 assert_eq!(u16::from_le_bytes([w[34], w[35]]), 16, "{file}: bits");
-                assert!((500..longest).contains(&clip_ms(clip)), "{file} lasts {} ms", clip_ms(clip));
-                let samples: std::vec::Vec<i16> =
-                    pack::wav_pcm(&w).chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]])).collect();
+                assert!(
+                    (500..longest).contains(&clip_ms(clip)),
+                    "{file} lasts {} ms",
+                    clip_ms(clip)
+                );
+                let samples: std::vec::Vec<i16> = pack::wav_pcm(&w)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|s| i16::from_le_bytes([s[0], s[1]]))
+                    .collect();
                 // The voices are rounded a little to save space, the animals not at all.
                 let power = |s: &mut dyn Iterator<Item = i64>| s.map(|s| s * s).sum::<i64>();
-                let noise = power(&mut clip.samples().zip(&samples).map(|(a, &b)| i64::from(a) - i64::from(b)));
-                let loudest = if file.starts_with("voices") { power(&mut samples.iter().map(|&s| s.into())) / 5000 } else { 0 };
-                assert!(clip.len() as usize == samples.len() && noise <= loudest, "{file} changed when it was packed");
+                let noise = power(
+                    &mut clip
+                        .samples()
+                        .zip(&samples)
+                        .map(|(a, &b)| i64::from(a) - i64::from(b)),
+                );
+                let loudest = if file.starts_with("voices") {
+                    power(&mut samples.iter().map(|&s| s.into())) / 5000
+                } else {
+                    0
+                };
+                assert!(
+                    clip.len() as usize == samples.len() && noise <= loudest,
+                    "{file} changed when it was packed"
+                );
                 let peak = samples.iter().map(|s| s.unsigned_abs()).max();
                 assert!(peak > Some(12_000), "{file} is too quiet: {peak:?}");
             }

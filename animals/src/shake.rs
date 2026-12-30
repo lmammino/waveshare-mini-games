@@ -29,8 +29,20 @@ pub struct ShakeDetector {
 
 impl ShakeDetector {
     pub const fn new() -> Self {
-        let last = Accel { x: 0.0, y: 0.0, z: 0.0 };
-        Self { gravity: None, last, jolts: 0, gap_ms: 0, cooldown_ms: 0, calm: true, movement: 0.0 }
+        let last = Accel {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        Self {
+            gravity: None,
+            last,
+            jolts: 0,
+            gap_ms: 0,
+            cooldown_ms: 0,
+            calm: true,
+            movement: 0.0,
+        }
     }
 
     /// Feed one reading taken `dt_ms` after the previous one. Returns true once per shake.
@@ -40,7 +52,11 @@ impl ShakeDetector {
         g.x += (a.x - g.x) * k;
         g.y += (a.y - g.y) * k;
         g.z += (a.z - g.z) * k;
-        let m = Accel { x: a.x - g.x, y: a.y - g.y, z: a.z - g.z };
+        let m = Accel {
+            x: a.x - g.x,
+            y: a.y - g.y,
+            z: a.z - g.z,
+        };
         self.movement = libm::sqrtf(dot(m, m));
 
         self.cooldown_ms = self.cooldown_ms.saturating_sub(dt_ms);
@@ -49,7 +65,8 @@ impl ShakeDetector {
             self.jolts = 0;
         }
         self.calm |= self.movement < JOLT_G;
-        let fresh = (self.jolts == 0 && self.calm) || (self.jolts > 0 && self.gap_ms >= MIN_GAP_MS && dot(m, self.last) < 0.0);
+        let fresh = (self.jolts == 0 && self.calm)
+            || (self.jolts > 0 && self.gap_ms >= MIN_GAP_MS && dot(m, self.last) < 0.0);
         if self.cooldown_ms > 0 || self.movement < JOLT_G || !fresh {
             return false;
         }
@@ -79,13 +96,19 @@ mod tests {
 
     fn run(ms: u32, f: impl Fn(f32) -> Accel) -> usize {
         let mut d = ShakeDetector::new();
-        (0..ms / DT).filter(|i| d.feed(DT, f((i * DT) as f32 / 1000.0))).count()
+        (0..ms / DT)
+            .filter(|i| d.feed(DT, f((i * DT) as f32 / 1000.0)))
+            .count()
     }
 
     #[test]
     fn gentle_shakes_are_detected_once() {
         for hz in [2.0, 3.0, 5.0] {
-            let shake = |t: f32| Accel { x: 1.0 * libm::sinf(t * hz * TAU), y: 0.0, z: 1.0 };
+            let shake = |t: f32| Accel {
+                x: 1.0 * libm::sinf(t * hz * TAU),
+                y: 0.0,
+                z: 1.0,
+            };
             assert_eq!(run(1700, shake), 1, "{hz} Hz");
         }
     }
@@ -94,13 +117,27 @@ mod tests {
     fn tilting_and_patting_are_not_shaking() {
         let rock = |t: f32| {
             let a = libm::sinf(t * TAU * 0.7) * 1.0;
-            Accel { x: libm::sinf(a), y: 0.0, z: libm::cosf(a) }
+            Accel {
+                x: libm::sinf(a),
+                y: 0.0,
+                z: libm::cosf(a),
+            }
         };
         assert_eq!(run(10_000, rock), 0);
         // A pat every half second that pushes the board away and rings briefly.
         let pat = |t: f32| {
             let since = t % 0.5;
-            Accel { x: 0.0, y: 0.0, z: if since < 0.03 { 2.2 } else if since < 0.06 { 0.2 } else { 1.0 } }
+            Accel {
+                x: 0.0,
+                y: 0.0,
+                z: if since < 0.03 {
+                    2.2
+                } else if since < 0.06 {
+                    0.2
+                } else {
+                    1.0
+                },
+            }
         };
         assert_eq!(run(10_000, pat), 0);
     }

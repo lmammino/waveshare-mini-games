@@ -14,7 +14,10 @@ pub enum Gesture {
     /// Finger went down. An app that returns `Handled` captures the rest of the touch.
     Press(Point),
     /// Finger moved more than the tap tolerance while down.
-    Drag { start: Point, at: Point },
+    Drag {
+        start: Point,
+        at: Point,
+    },
     /// Finger lifted without moving far.
     Tap(Point),
     SwipeLeft,
@@ -88,16 +91,31 @@ mod tests {
     #[test]
     fn tap_and_swipe() {
         let mut g = GestureDetector::new();
-        assert_eq!(g.feed(TouchEvent::Down(Point::new(10, 10))), Some(Gesture::Press(Point::new(10, 10))));
-        assert_eq!(g.feed(TouchEvent::Up(Point::new(14, 12))), Some(Gesture::Tap(Point::new(14, 12))));
+        assert_eq!(
+            g.feed(TouchEvent::Down(Point::new(10, 10))),
+            Some(Gesture::Press(Point::new(10, 10)))
+        );
+        assert_eq!(
+            g.feed(TouchEvent::Up(Point::new(14, 12))),
+            Some(Gesture::Tap(Point::new(14, 12)))
+        );
 
         g.feed(TouchEvent::Down(Point::new(10, 100)));
         assert_eq!(g.feed(TouchEvent::Move(Point::new(12, 100))), None);
-        assert!(matches!(g.feed(TouchEvent::Move(Point::new(60, 100))), Some(Gesture::Drag { .. })));
-        assert_eq!(g.feed(TouchEvent::Up(Point::new(200, 110))), Some(Gesture::SwipeRight));
+        assert!(matches!(
+            g.feed(TouchEvent::Move(Point::new(60, 100))),
+            Some(Gesture::Drag { .. })
+        ));
+        assert_eq!(
+            g.feed(TouchEvent::Up(Point::new(200, 110))),
+            Some(Gesture::SwipeRight)
+        );
 
         g.feed(TouchEvent::Down(Point::new(10, 100)));
-        assert_eq!(g.feed(TouchEvent::Up(Point::new(50, 100))), Some(Gesture::Release(Point::new(50, 100))));
+        assert_eq!(
+            g.feed(TouchEvent::Up(Point::new(50, 100))),
+            Some(Gesture::Release(Point::new(50, 100)))
+        );
     }
 
     #[test]

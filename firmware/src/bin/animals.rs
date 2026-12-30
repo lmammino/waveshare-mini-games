@@ -38,7 +38,10 @@ use esp_hal::{
 use esp_println as _;
 use static_cell::{ConstStaticCell, StaticCell};
 
-use display_driver::{Area, ColorFormat, DisplayDriver, FrameControl, panel::reset::{LCDResetOption, NoResetPin}};
+use display_driver::{
+    Area, ColorFormat, DisplayDriver, FrameControl,
+    panel::reset::{LCDResetOption, NoResetPin},
+};
 use display_driver_co5300::{Co5300, spec::AM178Q368448LK_178};
 use display_driver_qspi::{QspiConfig, QspiDisplayBus};
 
@@ -56,7 +59,8 @@ const SEND_SETUP: Duration = Duration::from_micros(100);
 const FRAME: Duration = Duration::from_millis(33);
 
 const _: () = assert!(SOUND_SAMPLE_RATE == audio::SAMPLE_RATE);
-const _: () = assert!(WIDTH == board::LCD_WIDTH as usize && animals::HEIGHT == board::LCD_HEIGHT as usize);
+const _: () =
+    assert!(WIDTH == board::LCD_WIDTH as usize && animals::HEIGHT == board::LCD_HEIGHT as usize);
 
 static PLAYER: audio::Player<pack::Samples> = audio::Player::new();
 
@@ -96,7 +100,7 @@ impl StuckAxes {
             if *n >= STUCK_READINGS {
                 *v = 0.0;
                 // Try again every so often in case one reset was not enough.
-                reset |= (*n - STUCK_READINGS) % 40 == 0;
+                reset |= (*n - STUCK_READINGS).is_multiple_of(40);
             }
         }
         reset
@@ -115,7 +119,11 @@ async fn reset_imu(i2c: &mut I2c<'_, Blocking>) -> bool {
 fn read_raw_accel(i2c: &mut I2c<'_, Blocking>) -> Option<Accel> {
     let a = sensors::read_accel(i2c)?;
     const SCALE: f32 = FULL_SCALE_G / 2.0;
-    Some(Accel { x: a.x * SCALE, y: a.y * SCALE, z: a.z * SCALE })
+    Some(Accel {
+        x: a.x * SCALE,
+        y: a.y * SCALE,
+        z: a.z * SCALE,
+    })
 }
 
 /// Turn an IMU reading into the direction things fall, in screen axes.
@@ -124,7 +132,11 @@ fn read_raw_accel(i2c: &mut I2c<'_, Blocking>) -> Option<Accel> {
 /// screen and its y axis right. At rest it reads +1 g on the axis pointing
 /// *up*, the opposite of where things fall.
 fn to_screen(a: Accel) -> Accel {
-    Accel { x: -a.y, y: a.x, z: a.z }
+    Accel {
+        x: -a.y,
+        y: a.x,
+        z: a.z,
+    }
 }
 
 #[esp_rtos::main]
@@ -159,7 +171,8 @@ async fn main(spawner: Spawner) {
     let mut buttons = home::Buttons::new(peripherals.GPIO0, &mut i2c);
 
     // ── Audio: I2S first, because the codec needs MCLK to start ───────────
-    let (_, _, ring, tx_descriptors) = dma_circular_buffers_chunk_size!(0, audio::DMA_BYTES, audio::DMA_CHUNK);
+    let (_, _, ring, tx_descriptors) =
+        dma_circular_buffers_chunk_size!(0, audio::DMA_BYTES, audio::DMA_CHUNK);
     let i2s_tx = I2s::new(peripherals.I2S0, peripherals.DMA_CH1, audio::i2s_config())
         .unwrap()
         .with_mclk(peripherals.GPIO16)
@@ -186,7 +199,8 @@ async fn main(spawner: Spawner) {
     // 8 descriptors cover 8 * 4092 = 32,736 bytes; one band is 32 * 368 * 2 = 23,552.
     static TX_DESCRIPTORS: StaticCell<[esp_hal::dma::DmaDescriptor; 8]> = StaticCell::new();
     static BOUNCE_BUF: ConstStaticCell<[u8; 256]> = ConstStaticCell::new([0; 256]);
-    static BAND_BUFS: ConstStaticCell<[[u8; BAND_BYTES]; 2]> = ConstStaticCell::new([[0; BAND_BYTES]; 2]);
+    static BAND_BUFS: ConstStaticCell<[[u8; BAND_BYTES]; 2]> =
+        ConstStaticCell::new([[0; BAND_BYTES]; 2]);
 
     let spi = Spi::new(
         peripherals.SPI2,
@@ -222,14 +236,21 @@ async fn main(spawner: Spawner) {
     // ── Pictures: unpack them into external RAM ──────────────────────────
     let psram = Psram::new(
         peripherals.PSRAM,
-        PsramConfig { mode: PsramMode::OctalSpi, ram_frequency: SpiRamFreq::Freq80m, ..Default::default() },
+        PsramConfig {
+            mode: PsramMode::OctalSpi,
+            ram_frequency: SpiRamFreq::Freq80m,
+            ..Default::default()
+        },
     );
     let (memory, size) = psram.raw_parts();
     let unpacking = Instant::now();
     // SAFETY: this is all of the external RAM, and nothing else uses it.
     let art = Art::unpacked(unsafe { core::slice::from_raw_parts_mut(memory, size) });
     let art = art.expect("the pictures need external RAM");
-    info!("unpacked the pictures in {} ms", unpacking.elapsed().as_millis());
+    info!(
+        "unpacked the pictures in {} ms",
+        unpacking.elapsed().as_millis()
+    );
 
     // ── Main loop ─────────────────────────────────────────────────────────
     let mut game = Game::new(Rng::new().random(), art);
@@ -256,7 +277,12 @@ async fn main(spawner: Spawner) {
             if stuck.filter(a) {
                 stuck.resets += 1;
                 let ok = reset_imu(&mut i2c).await;
-                warn!("accelerometer hung at {}; reset {}, ok: {}", (before.x, before.y, before.z), stuck.resets, ok);
+                warn!(
+                    "accelerometer hung at {}; reset {}, ok: {}",
+                    (before.x, before.y, before.z),
+                    stuck.resets,
+                    ok
+                );
             }
         }
         if let Some(TouchEvent::Down(p)) = touch.poll(&mut i2c) {

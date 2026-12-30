@@ -8,7 +8,9 @@ use super::{App, AppAction};
 use crate::{WIDTH, input::Gesture, shell::Env, theme, widgets};
 
 const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 const DIGIT_W: u32 = 64;
 const DIGIT_H: u32 = 110;
@@ -39,19 +41,43 @@ impl App for ClockApp {
         let mut x = (WIDTH as i32 - total) / 2;
         let y = 120;
 
-        for (i, digit) in [c.hour / 10, c.hour % 10, c.minute / 10, c.minute % 10].into_iter().enumerate() {
-            widgets::seven_seg_digit(d, Point::new(x, y), DIGIT_W, DIGIT_H, THICK, digit, theme::ACCENT, theme::DIM)?;
+        for (i, digit) in [c.hour / 10, c.hour % 10, c.minute / 10, c.minute % 10]
+            .into_iter()
+            .enumerate()
+        {
+            widgets::seven_seg_digit(
+                d,
+                Point::new(x, y),
+                Size::new(DIGIT_W, DIGIT_H),
+                THICK,
+                digit,
+                theme::ACCENT,
+                theme::DIM,
+            )?;
             x += DIGIT_W as i32 + GAP;
             if i == 1 {
-                let blink = c.second % 2 == 0;
-                widgets::colon(d, Point::new(x + 4, y), DIGIT_H, THICK, if blink { theme::ACCENT } else { theme::DIM })?;
+                let blink = c.second.is_multiple_of(2);
+                widgets::colon(
+                    d,
+                    Point::new(x + 4, y),
+                    DIGIT_H,
+                    THICK,
+                    if blink { theme::ACCENT } else { theme::DIM },
+                )?;
                 x += COLON_W + GAP;
             }
         }
 
         let mut sec: String<4> = String::new();
         let _ = write!(sec, "{:02}", c.second);
-        widgets::text(d, &sec, Point::new(WIDTH as i32 / 2, 270), &PROFONT_24_POINT, theme::TEXT, Alignment::Center)?;
+        widgets::text(
+            d,
+            &sec,
+            Point::new(WIDTH as i32 / 2, 270),
+            &PROFONT_24_POINT,
+            theme::TEXT,
+            Alignment::Center,
+        )?;
 
         let mut line: String<32> = String::new();
         if env.clock.is_some() && c.year >= 2020 {
@@ -63,10 +89,31 @@ impl App for ClockApp {
                 MONTHS[(c.month.clamp(1, 12) - 1) as usize],
                 c.year
             );
-            widgets::text(d, &line, Point::new(WIDTH as i32 / 2, 330), &PROFONT_14_POINT, theme::MUTED, Alignment::Center)?;
+            widgets::text(
+                d,
+                &line,
+                Point::new(WIDTH as i32 / 2, 330),
+                &PROFONT_14_POINT,
+                theme::MUTED,
+                Alignment::Center,
+            )?;
         } else {
-            widgets::text(d, "RTC not set", Point::new(WIDTH as i32 / 2, 330), &PROFONT_14_POINT, theme::RED, Alignment::Center)?;
-            widgets::text(d, "showing time since boot", Point::new(WIDTH as i32 / 2, 352), &PROFONT_14_POINT, theme::MUTED, Alignment::Center)?;
+            widgets::text(
+                d,
+                "RTC not set",
+                Point::new(WIDTH as i32 / 2, 330),
+                &PROFONT_14_POINT,
+                theme::RED,
+                Alignment::Center,
+            )?;
+            widgets::text(
+                d,
+                "showing time since boot",
+                Point::new(WIDTH as i32 / 2, 352),
+                &PROFONT_14_POINT,
+                theme::MUTED,
+                Alignment::Center,
+            )?;
         }
         Ok(())
     }

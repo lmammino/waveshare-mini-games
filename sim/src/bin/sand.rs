@@ -28,7 +28,10 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("screenshots") {
         return screenshots(args.get(2).map(String::as_str).unwrap_or("screenshots"));
     }
-    let scale = std::env::var("SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let scale = std::env::var("SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1);
     let mut display = new_display();
     let settings = OutputSettingsBuilder::new().scale(scale).build();
     let mut window = Window::new("Sand", &settings);
@@ -43,8 +46,15 @@ fn main() {
         for ev in window.events() {
             match ev {
                 SimulatorEvent::Quit => break 'run,
-                SimulatorEvent::MouseButtonDown { mouse_btn: MouseButton::Left, point } => game.tap(point.x, point.y),
-                SimulatorEvent::KeyDown { keycode, repeat: false, .. } => match keycode {
+                SimulatorEvent::MouseButtonDown {
+                    mouse_btn: MouseButton::Left,
+                    point,
+                } => game.tap(point.x, point.y),
+                SimulatorEvent::KeyDown {
+                    keycode,
+                    repeat: false,
+                    ..
+                } => match keycode {
                     Keycode::Escape => break 'run,
                     Keycode::Left => tilt = (-1.0, 0.0),
                     Keycode::Right => tilt = (1.0, 0.0),
@@ -76,12 +86,23 @@ fn reading((x, y): (f32, f32), shaking: u32) -> Accel {
         n if (n / 3) % 2 == 0 => 2.0,
         _ => -2.0,
     };
-    Accel { x: x + jolt, y, z: (1.0 - x * x - y * y).max(0.0).sqrt() }
+    Accel {
+        x: x + jolt,
+        y,
+        z: (1.0 - x * x - y * y).max(0.0).sqrt(),
+    }
 }
 
 fn speak(name: &str) {
-    let wav = format!("{}/../sand/assets/voices/{name}.wav", env!("CARGO_MANIFEST_DIR"));
-    let player = if cfg!(target_os = "macos") { "afplay" } else { "aplay" };
+    let wav = format!(
+        "{}/../sand/assets/voices/{name}.wav",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let player = if cfg!(target_os = "macos") {
+        "afplay"
+    } else {
+        "aplay"
+    };
     match Command::new(player).arg(wav).spawn() {
         // Wait on a thread, so finished players do not pile up as zombies.
         Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
@@ -98,7 +119,9 @@ fn draw(game: &Game, update: Update, display: &mut SimulatorDisplay<Rgb565>) {
     for band in (0..BANDS).filter(|b| update.dirty_bands & (1 << b) != 0) {
         game.render_band(band, &mut buf);
         let raw = ImageRaw::<Rgb565, BigEndian>::new(&buf, WIDTH as u32);
-        Image::new(&raw, Point::new(0, (band * BAND) as i32)).draw(display).unwrap();
+        Image::new(&raw, Point::new(0, (band * BAND) as i32))
+            .draw(display)
+            .unwrap();
     }
 }
 
@@ -119,7 +142,10 @@ fn screenshots(dir: &str) {
             draw(&game, u, &mut display);
         }
         let path = format!("{dir}/sand-{name}.png");
-        display.to_rgb_output_image(&settings).save_png(&path).unwrap();
+        display
+            .to_rgb_output_image(&settings)
+            .save_png(&path)
+            .unwrap();
         println!("wrote {path}");
         game.tap(180, if tilt.1 > 0.0 { 350 } else { 90 });
     }

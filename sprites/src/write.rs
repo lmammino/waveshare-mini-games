@@ -9,9 +9,15 @@ pub fn pack_pictures() {
     println!("cargo::rerun-if-changed=assets/pictures");
     let mut code = String::new();
     let mut all = Vec::new();
-    let mut files: Vec<_> = fs::read_dir("assets/pictures").unwrap().map(|e| e.unwrap().path()).collect();
+    let mut files: Vec<_> = fs::read_dir("assets/pictures")
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     files.sort();
-    for file in files.iter().filter(|f| f.extension().is_some_and(|e| e == "png")) {
+    for file in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "png"))
+    {
         let name = file.file_stem().unwrap().to_str().unwrap();
         let (w, h, crop, pixels) = sprite(file);
         // Per row, the columns between the first and last visible pixel.
@@ -19,7 +25,12 @@ pub fn pack_pictures() {
             .chunks_exact(w)
             .map(|row| {
                 let first = row.iter().position(|p| p[3] > 0).unwrap_or(w);
-                (first, row.iter().rposition(|p| p[3] > 0).map_or(first, |last| last + 1))
+                (
+                    first,
+                    row.iter()
+                        .rposition(|p| p[3] > 0)
+                        .map_or(first, |last| last + 1),
+                )
             })
             .collect();
         writeln!(
@@ -31,7 +42,12 @@ pub fn pack_pictures() {
         .unwrap();
         all.extend_from_slice(pixels.as_flattened());
     }
-    writeln!(code, "/// Pixels in all sprites together.\nconst PIXELS: usize = {};", all.len() / 4).unwrap();
+    writeln!(
+        code,
+        "/// Pixels in all sprites together.\nconst PIXELS: usize = {};",
+        all.len() / 4
+    )
+    .unwrap();
     fs::write(format!("{out}/sprites.packed"), pack::pack(&all)).unwrap();
     fs::write(format!("{out}/sprites.rs"), code).unwrap();
 }
@@ -44,23 +60,40 @@ pub fn pack_sounds(voice_noise: Option<u32>) {
     for folder in ["voices", "sounds"] {
         println!("cargo::rerun-if-changed=assets/{folder}");
         fs::create_dir_all(format!("{out}/{folder}")).unwrap();
-        for file in fs::read_dir(format!("assets/{folder}")).unwrap().map(|e| e.unwrap().path()) {
+        for file in fs::read_dir(format!("assets/{folder}"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+        {
             if file.extension().is_some_and(|e| e == "wav") {
                 let wav = fs::read(&file).unwrap();
-                let samples: Vec<i16> =
-                    pack::wav_pcm(&wav).as_chunks::<2>().0.iter().map(|s| i16::from_le_bytes(*s)).collect();
+                let samples: Vec<i16> = pack::wav_pcm(&wav)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|s| i16::from_le_bytes(*s))
+                    .collect();
                 let name = file.file_stem().unwrap().to_str().unwrap();
-                fs::write(format!("{out}/{folder}/{name}.clip"), pack::pack_clip(&samples, voice_noise.filter(|_| folder == "voices"))).unwrap();
+                fs::write(
+                    format!("{out}/{folder}/{name}.clip"),
+                    pack::pack_clip(&samples, voice_noise.filter(|_| folder == "voices")),
+                )
+                .unwrap();
             }
         }
     }
 }
 
 fn sprite(file: &Path) -> (usize, usize, (i32, i32), Vec<[u8; 4]>) {
-    let mut reader = png::Decoder::new(std::io::BufReader::new(fs::File::open(file).unwrap())).read_info().unwrap();
+    let mut reader = png::Decoder::new(std::io::BufReader::new(fs::File::open(file).unwrap()))
+        .read_info()
+        .unwrap();
     let mut buf = vec![0; reader.output_buffer_size().unwrap()];
     let info = reader.next_frame(&mut buf).unwrap();
-    assert_eq!((info.color_type, info.bit_depth), (png::ColorType::Rgba, png::BitDepth::Eight), "{file:?}");
+    assert_eq!(
+        (info.color_type, info.bit_depth),
+        (png::ColorType::Rgba, png::BitDepth::Eight),
+        "{file:?}"
+    );
     let (w, h) = (info.width as usize, info.height as usize);
     let at = |x: usize, y: usize| -> [u8; 4] { buf[(y * w + x) * 4..][..4].try_into().unwrap() };
 

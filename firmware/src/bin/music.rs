@@ -281,7 +281,10 @@ async fn main(_spawner: Spawner) {
     // SAFETY: this is all of the external RAM, and nothing else uses it.
     let art = Art::unpacked(unsafe { core::slice::from_raw_parts_mut(memory, size) });
     let art = art.expect("the pictures need external RAM");
-    info!("unpacked the pictures in {} ms", unpacking.elapsed().as_millis());
+    info!(
+        "unpacked the pictures in {} ms",
+        unpacking.elapsed().as_millis()
+    );
 
     // ── Second core: draws half of the bands ──────────────────────────────
     static CORE1_STACK: StaticCell<Stack<8192>> = StaticCell::new();

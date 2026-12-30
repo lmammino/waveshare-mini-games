@@ -48,13 +48,14 @@ use embedded_graphics::{
     text::{Alignment, Text},
 };
 
+use amoled18_firmware::{board, qspi::EspHalQspiDevice};
 use display_driver::{
-    Area, ColorFormat, DisplayDriver, FrameControl, eg::FrameBufferedDisplayDriver,
+    Area, ColorFormat, DisplayDriver, FrameControl,
+    eg::FrameBufferedDisplayDriver,
     panel::reset::{LCDResetOption, NoResetPin},
 };
 use display_driver_co5300::{Co5300, spec::AM178Q368448LK_178};
 use display_driver_qspi::{QspiConfig, QspiDisplayBus};
-use amoled18_firmware::{board, qspi::EspHalQspiDevice};
 
 const WIDTH: usize = board::LCD_WIDTH as usize;
 const HEIGHT: usize = board::LCD_HEIGHT as usize;
@@ -78,13 +79,23 @@ fn draw_scene<D: DrawTarget<Color = Rgb565>>(d: &mut D) {
         .ok();
 
     let title = MonoTextStyle::new(&FONT_10X20, Rgb565::WHITE);
-    Text::with_alignment("Hello from Rust!", Point::new(184, 50), title, Alignment::Center)
-        .draw(d)
-        .ok();
+    Text::with_alignment(
+        "Hello from Rust!",
+        Point::new(184, 50),
+        title,
+        Alignment::Center,
+    )
+    .draw(d)
+    .ok();
     let sub = MonoTextStyle::new(&FONT_10X20, Rgb565::CYAN);
-    Text::with_alignment("AMOLED 1.8\" 368x448", Point::new(184, 420), sub, Alignment::Center)
-        .draw(d)
-        .ok();
+    Text::with_alignment(
+        "AMOLED 1.8\" 368x448",
+        Point::new(184, 420),
+        sub,
+        Alignment::Center,
+    )
+    .draw(d)
+    .ok();
 }
 
 esp_bootloader_esp_idf::esp_app_desc!();

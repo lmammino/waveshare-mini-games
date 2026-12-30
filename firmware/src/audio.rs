@@ -29,7 +29,7 @@ pub const DMA_BYTES: usize = 8184;
 /// Size of one DMA descriptor, i.e. how finely the ring is refilled (43 ms). [`run`] has to get
 /// its turn at least this often. A new clip starts after at most two of them.
 pub const DMA_CHUNK: usize = DMA_BYTES / 3;
-const _: () = assert!(DMA_BYTES % 3 == 0 && DMA_CHUNK % 4 == 0);
+const _: () = assert!(DMA_BYTES.is_multiple_of(3) && DMA_CHUNK.is_multiple_of(4));
 
 const REFILL: Duration = Duration::from_millis(8);
 
@@ -69,7 +69,11 @@ pub fn i2s_config_at(sample_rate: u32) -> Config {
 
 /// Set up the ES8311 for playback. MCLK must already be running.
 /// `volume` is 0..=100; 75 is 0 dB, above that the codec amplifies.
-pub fn init_codec<I: I2c>(i2c: &mut I, delay: &mut impl DelayNs, volume: u8) -> Result<(), I::Error> {
+pub fn init_codec<I: I2c>(
+    i2c: &mut I,
+    delay: &mut impl DelayNs,
+    volume: u8,
+) -> Result<(), I::Error> {
     let mut set = |reg: u8, keep: u8, value: u8| {
         let mut old = [0u8];
         if keep != 0 {

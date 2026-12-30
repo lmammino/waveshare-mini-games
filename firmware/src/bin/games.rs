@@ -32,7 +32,10 @@ use esp_hal::{
 use esp_println as _;
 use static_cell::{ConstStaticCell, StaticCell};
 
-use display_driver::{Area, ColorFormat, DisplayDriver, FrameControl, panel::reset::{LCDResetOption, NoResetPin}};
+use display_driver::{
+    Area, ColorFormat, DisplayDriver, FrameControl,
+    panel::reset::{LCDResetOption, NoResetPin},
+};
 use display_driver_co5300::{Co5300, spec::AM178Q368448LK_178};
 use display_driver_qspi::{QspiConfig, QspiDisplayBus};
 
@@ -46,7 +49,8 @@ const DIMMED: u8 = 40;
 const FRAME: Duration = Duration::from_millis(20);
 const READ_POWER: Duration = Duration::from_secs(2);
 
-const _: () = assert!(WIDTH == board::LCD_WIDTH as usize && games::HEIGHT == board::LCD_HEIGHT as usize);
+const _: () =
+    assert!(WIDTH == board::LCD_WIDTH as usize && games::HEIGHT == board::LCD_HEIGHT as usize);
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -145,7 +149,10 @@ async fn main(_spawner: Spawner) {
         for band in (0..BANDS).filter(|b| update.dirty_bands & (1 << b) != 0) {
             menu.render_band(band, pixels);
             let area = Area::new(0, (band * BAND) as u16, WIDTH as u16, BAND as u16);
-            display.write_pixels(area, FrameControl::new_standalone(), pixels).await.unwrap();
+            display
+                .write_pixels(area, FrameControl::new_standalone(), pixels)
+                .await
+                .unwrap();
         }
         // Lights up only now, so the panel never shows power-on noise.
         let wanted = if update.dim { DIMMED } else { BRIGHTNESS };

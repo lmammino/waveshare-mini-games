@@ -67,7 +67,11 @@ async fn main(_spawner: Spawner) {
     info!("Scan complete: {} device(s)", found);
     info!(
         "Board revision: {}",
-        if is_v2 { "V2 (CO5300 + CST820)" } else { "original (SH8601 + FT3168)" }
+        if is_v2 {
+            "V2 (CO5300 + CST820)"
+        } else {
+            "original (SH8601 + FT3168)"
+        }
     );
 
     loop {

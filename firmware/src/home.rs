@@ -34,11 +34,16 @@ const NOTE: usize = 32;
 const NOTES: [u32; 2] = [0, 0x1000];
 
 /// Run `f` on the partition with the note to the boot loader, if there is one.
-fn with_notes<T>(flash: FLASH<'_>, f: impl FnOnce(&mut FlashRegion<'_, FlashStorage<'_>>) -> T) -> Option<T> {
+fn with_notes<T>(
+    flash: FLASH<'_>,
+    f: impl FnOnce(&mut FlashRegion<'_, FlashStorage<'_>>) -> T,
+) -> Option<T> {
     let mut flash = FlashStorage::new(flash);
     let mut buffer = [0; PARTITION_TABLE_MAX_LEN];
     let table = read_partition_table(&mut flash, &mut buffer).ok()?;
-    let entry = table.find_partition(PartitionType::Data(DataPartitionSubType::Ota)).ok()??;
+    let entry = table
+        .find_partition(PartitionType::Data(DataPartitionSubType::Ota))
+        .ok()??;
     Some(f(&mut entry.as_embedded_storage(&mut flash)))
 }
 
@@ -48,7 +53,8 @@ pub fn menu_comes_next(flash: FLASH<'_>) {
     let done = with_notes(flash, |notes| {
         NOTES.iter().all(|&at| {
             let mut old = [0; NOTE];
-            notes.read(at, &mut old).is_ok() && (old == [0xFF; NOTE] || notes.write(at, &[0xFF; NOTE]).is_ok())
+            notes.read(at, &mut old).is_ok()
+                && (old == [0xFF; NOTE] || notes.write(at, &[0xFF; NOTE]).is_ok())
         })
     });
     match done {
